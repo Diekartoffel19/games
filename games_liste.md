@@ -283,3 +283,7 @@ Die restlichen 60 Spiele wurden aus der 3D-Kandidatenliste entfernt, da eine 3D-
 14. **Technische Zerspanungs-Simulation (Dreh- & Fräs-Werkstatt):**
    - *Dreh- & Fräs-Werkstatt: Zerspanungs-Simulator (`games/drehbank.html`)*  
    *Begründung:* Die Mechanik ist die technische Zeichnung: Das rotationssymmetrische Werkstück wird als Radius-pro-Station-Profil im Querschnitt simuliert, Ist-Kontur gegen gestrichelte Soll-Kontur mit Mikrometer-Maßanzeige verglichen, und Zustelltiefe, Toleranzband und Untermaß müssen auf einen Blick ablesbar sein. Genau diese Maßgenauigkeit lebt von der verzerrungsfreien 2D-Seitenansicht; eine 3D-Kamera mit Perspektive und Tiefenunschärfe würde das Ablesen von Ø-Maßen und Toleranzen unmöglich machen.
+
+15. **Multiplayer-Arena aus der Vogelperspektive (Wurmarena):**
+   - *Wurmarena: Multiplayer-Schlangen-Arena (`games/wurmarena.html`)*  
+   *Begründung:* Das Spiel lebt von der Draufsicht auf eine große Kreis-Arena: Man muss gleichzeitig den eigenen Körper, fremde Schlangenkörper und Futterfelder überblicken, um andere abzuschneiden. Der Netzcode (WebRTC-Stern mit PeerJS-Raum-Codes und Relais-Fallback aus Stadium Rush) überträgt nur Kopfposition, Winkel und Masse – Körper werden aus der Kopfspur rekonstruiert, was in 2D billig und exakt ist.
