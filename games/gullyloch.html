@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Gullyloch 3D: Die Stadt verschwindet</title>
+<meta name="description" content="Du bist ein Gullyloch. Schluck Pylonen, Gartenzwerge, Autos, Kühe, Häuser – und am Ende die Kirche. Je mehr du frisst, desto größer wirst du.">
+<meta name="keywords" content="Loch Spiel, Hole Spiel, 3D Browser Spiel, Three.js, Stadt verschlucken">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#1b2a1e">
+<link rel="canonical" href="https://rwpxe.com/games/gullyloch.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Gullyloch 3D: Die Stadt verschwindet">
+<meta property="og:description" content="Ein kleines Loch. Eine ganze Kleinstadt. Zwei Minuten.">
+<meta property="og:locale" content="de_DE">
+<script defer src="https://umami.rwpxe.com/script.js" data-website-id="cb5d0067-4455-44c8-a10b-fe5432756eea"></script>
+<link rel="icon" type="image/x-icon" href="../src/favicon.ico">
+<script src="../src/arcade-core.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<!-- Geometrie aus Blender (models/gullyloch.blend): Pylone, Gartenzwerg, Mülltonne, Hydrant, Bank, Laterne, Baum, Auto, Kuh, Kiosk, Haus, Bus, Kirche, Passant -->
+<script src="models/gullyloch_models.js"></script>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #1b2a1e; color: #f4fff0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; user-select: none; -webkit-user-select: none; }
+  #view { position: fixed; inset: 0; }
+  #view canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  .back-btn { position: fixed; top: calc(12px + env(safe-area-inset-top)); left: calc(12px + env(safe-area-inset-left)); z-index: 50;
+    color: #e6ffd8; text-decoration: none; font-weight: 700; font-size: .9rem; background: rgba(14,24,16,.82);
+    border: 1px solid rgba(140,255,120,.4); padding: 0 16px; min-height: 44px; display: inline-flex; align-items: center; border-radius: 999px; }
+  .back-btn:hover { background: #3d7a2e; }
+  .top-actions { position: fixed; top: calc(12px + env(safe-area-inset-top)); right: calc(12px + env(safe-area-inset-right)); z-index: 50; display: flex; gap: 8px; }
+  .action-btn { background: rgba(14,24,16,.82); border: 1px solid rgba(255,255,255,.2); color: #f4fff0; min-height: 44px; min-width: 44px;
+    border-radius: 999px; cursor: pointer; font-size: .9rem; font-weight: 700; }
+  #hud { position: fixed; top: calc(64px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 20;
+    display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; width: min(520px, 92vw); }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+  .pill { background: rgba(14,24,16,.78); border: 1px solid rgba(255,255,255,.14); border-radius: 999px; padding: 4px 12px; font-size: .85rem; font-weight: 800; white-space: nowrap; }
+  #time.low { color: #ff7a6a; }
+  #grow { width: 100%; height: 12px; border-radius: 999px; background: rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.2); overflow: hidden; }
+  #growFill { height: 100%; width: 0; background: linear-gradient(90deg, #7c4dff, #c86bff); transition: width .15s; }
+  #rank { font-size: 1.05rem; font-weight: 900; text-shadow: 0 2px 6px #000; letter-spacing: .5px; }
+  .pop { position: fixed; z-index: 15; pointer-events: none; font-weight: 900; font-size: 1.05rem; color: #fff; text-shadow: 0 2px 4px #000;
+    transform: translate(-50%, -50%); animation: up .9s ease-out forwards; }
+  .pop.big { font-size: 1.6rem; color: #ffd84a; }
+  @keyframes up { to { transform: translate(-50%, -160%); opacity: 0; } }
+  #banner { position: fixed; top: 38%; left: 50%; transform: translate(-50%, -50%); z-index: 16; pointer-events: none; font-size: 2.2rem; font-weight: 900;
+    color: #e2c8ff; text-shadow: 0 3px 12px #000; opacity: 0; transition: opacity .3s; text-align: center; }
+  #hint { position: fixed; bottom: calc(16px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); z-index: 20; pointer-events: none;
+    font-size: .8rem; opacity: .75; background: rgba(14,24,16,.7); padding: 6px 14px; border-radius: 999px; text-align: center; }
+  .modal { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; background: rgba(6,12,8,.72); padding: 16px; }
+  .card { background: #142218; border: 1px solid rgba(140,255,120,.3); border-radius: 18px; padding: 22px; width: min(460px, 100%); max-height: 92vh; overflow-y: auto; text-align: center; }
+  .card h1 { margin: 0 0 6px; font-size: 1.6rem; }
+  .card p { margin: 6px 0; opacity: .85; line-height: 1.4; }
+  .stats { margin: 12px 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .stats div { background: rgba(255,255,255,.06); border-radius: 10px; padding: 8px; font-size: .85rem; }
+  .stats b { display: block; font-size: 1.2rem; }
+  .btns { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 12px; }
+  .primary, .secondary { min-height: 46px; padding: 0 22px; border-radius: 999px; font-weight: 800; font-size: 1rem; cursor: pointer; border: none; }
+  .primary { background: #7c4dff; color: #fff; } .primary:hover { background: #9670ff; }
+  .secondary { background: rgba(255,255,255,.1); color: #f4fff0; border: 1px solid rgba(255,255,255,.25); }
+  #shopList { display: grid; gap: 8px; margin: 12px 0; text-align: left; }
+  .up { display: grid; grid-template-columns: 34px 1fr auto; gap: 10px; align-items: center; background: rgba(255,255,255,.06); border-radius: 12px; padding: 8px 10px; }
+  .up .ic { font-size: 1.5rem; } .up small { display: block; opacity: .7; font-size: .75rem; }
+  .up button { min-height: 40px; min-width: 76px; border-radius: 10px; border: none; background: #3d7a2e; color: #fff; font-weight: 800; cursor: pointer; }
+  .up button:disabled { background: #333; color: #888; cursor: default; }
+  .coins { font-weight: 900; color: #ffd84a; }
+</style>
+</head>
+<body>
+<a href="../index.html" class="back-btn">← Spielhalle</a>
+<div class="top-actions">
+  <button class="action-btn" id="pauseBtn" title="Pause (P)">⏸</button>
+  <button class="action-btn" id="soundBtn" title="Sound an/aus">🔊</button>
+</div>
+<div id="view"></div>
+<div id="hud">
+  <div class="row">
+    <div class="pill" id="time">⏱ 2:00</div>
+    <div class="pill">⭐ <b id="hScore">0</b></div>
+    <div class="pill">🏙️ <b id="hPct">0</b> %</div>
+    <div class="pill">🏆 <b id="hBest">0</b></div>
+  </div>
+  <div id="rank">Gully</div>
+  <div id="grow"><div id="growFill"></div></div>
+</div>
+<div id="banner"></div>
+<div id="hint">Maus / Finger ziehen / WASD – Alles, was kleiner ist als du, fällt hinein</div>
+
+<div class="modal" id="modal">
+  <div class="card">
+    <h1 id="mTitle">🕳️ Gullyloch 3D</h1>
+    <p id="mText">Du bist ein kleiner Gully mitten in Kleinbrunn. Schluck alles, was in dich passt – mit jedem Happen wirst du größer. Pylonen, Zwerge, Autos, Kühe, Häuser … und ganz am Ende die Kirche.</p>
+    <div class="stats" id="mStats" hidden></div>
+    <div id="shop" hidden>
+      <p>Münzen: <span class="coins" id="coins">0</span> 🪙</p>
+      <div id="shopList"></div>
+    </div>
+    <div class="btns">
+      <button class="primary" id="mBtn">Los geht's</button>
+      <button class="secondary" id="mShop">🛒 Kanalamt</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+'use strict';
+const AC = window.ArcadeCore || null;
+const snd = (n, ...a) => { try { if (AC && AC[n]) AC[n](...a); } catch (e) {} };
+const KEY = 'gullyloch';
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const rnd = (a, b) => a + Math.random() * (b - a);
+const pick = a => a[(Math.random() * a.length) | 0];
+
+const DATA = window.GULLYLOCH_MODELS;
+if (!DATA) { $('mText').textContent = 'Modelle (models/gullyloch_models.js) konnten nicht geladen werden.'; $('mBtn').hidden = $('mShop').hidden = true; return; }
+
+// ============ Tuning ============
+const MAP = 90;                 // Stadt reicht von -90 bis +90 m
+const ROADS = [-60, -30, 0, 30, 60];
+const ROAD_W = 8;
+const GROW = 0.022;             // R² wächst um GROW * Wert
+// need = Mindest-Lochradius, v = Punkte/Wachstum, h = Höhe (für Fallende)
+const TYPES = {
+  cone:   { need: 0.32, v: 1,   h: 0.7 },
+  gnome:  { need: 0.28, v: 1,   h: 0.6 },
+  hydrant:{ need: 0.36, v: 2,   h: 0.8 },
+  trash:  { need: 0.48, v: 2,   h: 1.0 },
+  person: { need: 0.42, v: 3,   h: 1.9 },
+  bench:  { need: 0.95, v: 4,   h: 0.9 },
+  lamp:   { need: 0.7,  v: 4,   h: 4.0 },
+  tree:   { need: 1.35, v: 8,   h: 5.0 },
+  cow:    { need: 1.15, v: 10,  h: 1.8 },
+  car:    { need: 1.7,  v: 16,  h: 1.6 },
+  kiosk:  { need: 2.3,  v: 26,  h: 3.0 },
+  bus:    { need: 3.4,  v: 45,  h: 3.3 },
+  house:  { need: 4.6,  v: 70,  h: 8.0 },
+  church: { need: 9.0,  v: 300, h: 23  },
+};
+const RANKS = [[0, 'Gully'], [1, 'Schlagloch'], [2, 'Baugrube'], [3.5, 'Krater'], [6, 'Erdfall'], [10, 'Schwarzes Loch']];
+const rankIdx = R => { let i = 0; while (i + 1 < RANKS.length && R >= RANKS[i + 1][0]) i++; return i; };
+
+// ============ Kanalamt (Upgrades, localStorage) ============
+const SAVE_KEY = 'gullyloch_save';
+let save = { coins: 0, levels: {} };
+try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && typeof s === 'object') save = { coins: Math.max(0, Math.floor(+s.coins) || 0), levels: s.levels && typeof s.levels === 'object' && !Array.isArray(s.levels) ? s.levels : {} }; } catch (e) {}
+const writeSave = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} };
+const UPS = [
+  { id: 'start', icon: '🕳️', name: 'Größerer Deckel', max: 5, base: 40, desc: 'Du startest größer.', fx: l => `Start ${(0.6 + 0.12 * l).toFixed(2).replace('.', ',')} m` },
+  { id: 'speed', icon: '💨', name: 'Turbo-Kanal', max: 5, base: 35, desc: 'Schneller durch die Straßen.', fx: l => `+${l * 8} % Tempo` },
+  { id: 'time',  icon: '⏱️', name: 'Überstunden', max: 4, base: 60, desc: 'Mehr Zeit pro Runde.', fx: l => `${120 + 15 * l} s` },
+  { id: 'sog',   icon: '🌀', name: 'Sog', max: 4, base: 50, desc: 'Zieht Dinge am Rand stärker hinein.', fx: l => `+${l * 30} % Sog` },
+  { id: 'grow',  icon: '📈', name: 'Verdauung', max: 4, base: 70, desc: 'Jeder Happen lässt dich mehr wachsen.', fx: l => `+${l * 8} % Wachstum` },
+];
+const lvlOf = id => Math.max(0, Math.min(UPS.find(u => u.id === id).max, Math.floor(+save.levels[id]) || 0));
+const costOf = u => Math.round(u.base * Math.pow(lvlOf(u.id) + 1, 1.6));
+
+// ============ Renderer & Szene ============
+const renderer = new THREE.WebGLRenderer({ antialias: true, stencil: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+$('view').appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x9fd4f0);
+scene.fog = new THREE.Fog(0x9fd4f0, 60, 200);
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.3, 500);
+scene.add(new THREE.HemisphereLight(0xdff4ff, 0x4a6a3a, 0.5));
+const sun = new THREE.DirectionalLight(0xfff2d8, 0.62);
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0008;
+scene.add(sun, sun.target);
+
+// ---- Boden als Canvas-Stadtplan ----
+const GPX = 1024, S = GPX / (2 * MAP);
+const gc = document.createElement('canvas'); gc.width = gc.height = GPX;
+const g = gc.getContext('2d');
+const px = m => (m + MAP) * S;
+g.fillStyle = '#6fae4c'; g.fillRect(0, 0, GPX, GPX);
+for (let i = 0; i < 4000; i++) { g.fillStyle = Math.random() < .5 ? 'rgba(40,90,30,.18)' : 'rgba(170,220,110,.15)'; g.fillRect(Math.random() * GPX, Math.random() * GPX, 3, 3); }
+const blockKind = {}; // "bx,bz" -> 'res' | 'church' | 'park' | 'meadow'
+const BLOCKS = [-75, -45, -15, 15, 45, 75];
+BLOCKS.forEach(bx => BLOCKS.forEach(bz => {
+  let k = 'res';
+  if (bx === -15 && bz === -15) k = 'church';
+  else if (bx === 15 && bz === -15) k = 'park';
+  else if (bx >= 45 && bz >= 45) k = 'meadow';
+  blockKind[bx + ',' + bz] = k;
+  const half = 11;
+  if (k === 'church') { g.fillStyle = '#cfc4ad'; g.fillRect(px(bx - half - 2), px(bz - half - 2), (2 * half + 4) * S, (2 * half + 4) * S); }
+  if (k === 'res') { g.fillStyle = '#7cba58'; g.fillRect(px(bx - half), px(bz - half), 2 * half * S, 2 * half * S); }
+  if (k === 'meadow') { g.fillStyle = '#5f9e3e'; g.fillRect(px(bx - half - 2), px(bz - half - 2), (2 * half + 4) * S, (2 * half + 4) * S); }
+}));
+ROADS.forEach(r => {
+  g.fillStyle = '#a9aaa4'; g.fillRect(px(r - ROAD_W / 2 - 1.6), 0, (ROAD_W + 3.2) * S, GPX); g.fillRect(0, px(r - ROAD_W / 2 - 1.6), GPX, (ROAD_W + 3.2) * S);
+});
+ROADS.forEach(r => {
+  g.fillStyle = '#4a4d52'; g.fillRect(px(r - ROAD_W / 2), 0, ROAD_W * S, GPX); g.fillRect(0, px(r - ROAD_W / 2), GPX, ROAD_W * S);
+});
+g.fillStyle = '#f2f2e8';
+ROADS.forEach(r => { for (let m = -MAP; m < MAP; m += 4) { g.fillRect(px(r) - 1, px(m), 2, 2 * S); g.fillRect(px(m), px(r) - 1, 2 * S, 2); } });
+ROADS.forEach(a => ROADS.forEach(b => { g.fillStyle = '#4a4d52'; g.fillRect(px(a - ROAD_W / 2), px(b - ROAD_W / 2), ROAD_W * S, ROAD_W * S); }));
+const groundTex = new THREE.CanvasTexture(gc);
+groundTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+// Stencil-Trick: die Lochscheibe markiert Pixel, dort wird der Boden nicht gezeichnet -> echtes Loch
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(2 * MAP, 2 * MAP), new THREE.MeshLambertMaterial({
+  map: groundTex, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc }));
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; ground.renderOrder = -1; scene.add(ground);
+const outer = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200), new THREE.MeshLambertMaterial({
+  color: 0x5f9e3e, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc }));
+outer.rotation.x = -Math.PI / 2; outer.position.y = -0.05; outer.renderOrder = -1; scene.add(outer);
+
+// ---- Das Loch ----
+const holeMask = new THREE.Mesh(new THREE.CircleGeometry(1, 48), new THREE.MeshBasicMaterial({
+  colorWrite: false, depthWrite: false, stencilWrite: true, stencilRef: 1,
+  stencilFunc: THREE.AlwaysStencilFunc, stencilZPass: THREE.ReplaceStencilOp }));
+holeMask.rotation.x = -Math.PI / 2; holeMask.position.y = 0.01; holeMask.renderOrder = -2;
+const pitGeo = new THREE.CylinderGeometry(1, 1, 1, 48, 6, true);
+{ const c = [], p = pitGeo.attributes.position; for (let i = 0; i < p.count; i++) { const t = p.getY(i) + 0.5; c.push(0.16 * t, 0.1 * t, 0.07 * t); } pitGeo.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); }
+const pit = new THREE.Mesh(pitGeo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false }));
+const rim = new THREE.Mesh(new THREE.RingGeometry(1, 1.07, 64), new THREE.MeshBasicMaterial({ color: 0xa46bff, transparent: true, opacity: 0.85 }));
+rim.rotation.x = -Math.PI / 2; rim.position.y = 0.03;
+const pitFloor = new THREE.Mesh(new THREE.CircleGeometry(1, 48), new THREE.MeshBasicMaterial({ color: 0x000000, fog: false }));
+pitFloor.rotation.x = -Math.PI / 2;
+const holeG = new THREE.Group(); holeG.add(holeMask, pit, rim, pitFloor); scene.add(holeG);
+const PIT_D = 60;
+
+// ============ Modelle -> InstancedMesh pro Typ (ein Draw-Call je Typ) ============
+const VMAT = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.85, metalness: 0.03 });
+const GEO = {};
+DATA.objects.forEach(o => {
+  const pos = [], col = [], idx = [];
+  o.parts.forEach(p => {
+    const base = pos.length / 3, c = new THREE.Color(p.c);
+    if (p.e) c.multiplyScalar(1.25);
+    pos.push(...p.v);
+    for (let i = 0; i < p.v.length / 3; i++) col.push(c.r, c.g, c.b);
+    p.f.forEach(i => idx.push(base + i));
+  });
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  geo.setIndex(idx); geo.computeVertexNormals();
+  GEO[o.n] = geo;
+});
+
+// ============ Stadt bauen ============
+let objs = [];
+const spawn = (type, x, z, rot = 0, extra) => objs.push(Object.assign({ type, x, z, y: 0, rot, tilt: 0, tiltAx: 0, state: 0, vy: 0, spin: 0, ...TYPES[type] }, extra));
+const onRoad = v => ROADS.some(r => Math.abs(v - r) < ROAD_W / 2 + 1.7);
+
+function buildTown() {
+  objs = [];
+  BLOCKS.forEach(bx => BLOCKS.forEach(bz => {
+    const k = blockKind[bx + ',' + bz];
+    if (k === 'church') {
+      spawn('church', bx, bz + 2, 0);
+      [[-9, -9], [9, -9], [-9, 9], [9, 9]].forEach(([dx, dz]) => spawn('tree', bx + dx, bz + dz, rnd(0, 6)));
+      for (let i = -1; i <= 1; i += 2) spawn('bench', bx + i * 6, bz - 9, 0);
+      for (let i = 0; i < 6; i++) spawn('person', bx + rnd(-10, 10), bz + rnd(-11, -9), 0, { walk: 1 });
+    } else if (k === 'park') {
+      for (let i = 0; i < 9; i++) spawn('tree', bx + rnd(-9, 9), bz + rnd(-9, 9), rnd(0, 6));
+      spawn('kiosk', bx - 5, bz + 4, 0); spawn('kiosk', bx + 6, bz - 5, Math.PI);
+      for (let i = 0; i < 4; i++) spawn('bench', bx + rnd(-8, 8), bz + rnd(-8, 8), rnd(0, 6));
+      for (let i = 0; i < 6; i++) spawn('trash', bx + rnd(-9, 9), bz + rnd(-9, 9));
+      for (let i = 0; i < 8; i++) spawn('person', bx + rnd(-9, 9), bz + rnd(-9, 9), 0, { walk: 1 });
+    } else if (k === 'meadow') {
+      for (let i = 0; i < 7; i++) spawn('cow', bx + rnd(-9, 9), bz + rnd(-9, 9), rnd(0, 6), { cow: { cx: bx, cz: bz }, walk: 0.6 });
+      for (let i = 0; i < 3; i++) spawn('tree', bx + rnd(-10, 10), bz + rnd(-10, 10), rnd(0, 6));
+    } else {
+      [[-6, -6], [6, -6], [-6, 6], [6, 6]].forEach(([dx, dz]) => {
+        if (Math.random() < 0.15) { spawn('tree', bx + dx + rnd(-2, 2), bz + dz + rnd(-2, 2)); spawn('tree', bx + dx + rnd(-2, 2), bz + dz + rnd(-2, 2)); return; }
+        const rot = dz > 0 ? 0 : Math.PI; // Haustür zur nächsten Straße
+        spawn('house', bx + dx, bz + dz, rot);
+        const fz = bz + dz + (dz > 0 ? 4.4 : -4.4);
+        if (Math.random() < 0.7) spawn('gnome', bx + dx + rnd(-2.6, -1), fz, rot);
+        if (Math.random() < 0.5) spawn('gnome', bx + dx + rnd(1, 2.6), fz, rot);
+        if (Math.random() < 0.6) spawn('trash', bx + dx + (dx > 0 ? 3.6 : -3.6), fz - (dz > 0 ? 1.5 : -1.5));
+      });
+      if (Math.random() < 0.6) spawn('tree', bx, bz + rnd(-2, 2), rnd(0, 6));
+      for (let i = 0; i < 4; i++) spawn('gnome', bx + rnd(-10, 10), bz + pick([-1, 1]) * rnd(9.6, 10.6), rnd(0, 6)); // Zwerge am Gartenzaun
+    }
+  }));
+  // Straßenrand: Laternen, Bänke, Hydranten, Tonnen, Passanten, parkende Autos
+  ROADS.forEach(r => {
+    for (let m = -86, k = 0; m < 86; m += 3, k++) {
+      if (onRoad(m)) continue;
+      [-1, 1].forEach(side => {
+        const off = r + side * (ROAD_W / 2 + 0.8), roll = Math.random();
+        // Modell-Front zeigt nach +z; zur Straße drehen (back: Rückseite/Laternenarm zur Straße)
+        const put = (t, back, extra) => {
+          const sgn = back ? -1 : 1;
+          spawn(t, off, m, Math.atan2(-side * sgn, 0), extra);
+          spawn(t, m, off, Math.atan2(0, -side * sgn), extra && { ...extra, axis: 'x' });
+        };
+        if (k % 4 === 0 && side === 1) put('lamp', true);
+        else if (roll < 0.08) put('hydrant');
+        else if (roll < 0.16) put('trash');
+        else if (roll < 0.21) put('bench');
+        else if (roll < 0.31) put('person', false, { walk: 1, line: off });
+        else if (roll < 0.38) put('cone');
+      });
+      if (Math.random() < 0.09) {
+        const side = Math.random() < .5 ? -1 : 1, rot = side > 0 ? 0 : Math.PI;
+        if (Math.random() < .5) spawn('car', r + side * 3.15, m, rot, { parked: 1 }); else spawn('car', m, r + side * 3.15, rot + Math.PI / 2, { parked: 1 });
+      }
+    }
+    // Baustellen mit Pylonen
+    for (let i = 0; i < 3; i++) {
+      const m = rnd(-80, 80); if (onRoad(m)) continue;
+      const horiz = Math.random() < 0.5;
+      for (let j = 0; j < 5; j++) { const a = r + rnd(-2.5, 2.5), b = m + j * 1.1; horiz ? spawn('cone', b, a) : spawn('cone', a, b); }
+    }
+  });
+  // Fahrender Verkehr (fährt die Straße entlang, Rechtsverkehr)
+  ROADS.forEach(r => {
+    for (let i = 0; i < 2; i++) {
+      const dir = Math.random() < .5 ? 1 : -1;
+      if (Math.random() < .5) spawn('car', r - dir * 1.25, rnd(-MAP, MAP), 0, { drive: dir * rnd(7, 11), axis: 'z' });
+      else spawn('car', rnd(-MAP, MAP), r + dir * 1.25, 0, { drive: dir * rnd(7, 11), axis: 'x' });
+    }
+  });
+  [[0, 'z', 1], [0, 'x', -1], [-60, 'z', -1], [60, 'x', 1]].forEach(([r, axis, dir]) =>
+    spawn('bus', axis === 'z' ? r - dir * 1.25 : rnd(-80, 80), axis === 'x' ? r + dir * 1.25 : rnd(-80, 80), 0, { drive: dir * 6, axis }));
+  // Rotation in three: Modell-Front schaut nach +z, Fahrtrichtung +z => rot 0. In x-Richtung: +x => +PI/2
+  objs.forEach(o => { if (o.axis === 'x' && o.drive) o.rot = o.drive > 0 ? Math.PI / 2 : -Math.PI / 2; if (o.drive && o.axis === 'z') o.rot = o.drive > 0 ? 0 : Math.PI; });
+  objs.forEach(o => { if (o.walk && o.type === 'person') { o.dir = rnd(0, Math.PI * 2); o.wt = rnd(0, 3); } });
+  totalValue = objs.reduce((s, o) => s + o.v, 0);
+
+  // Instanzen anlegen
+  Object.values(inst).forEach(m => scene.remove(m));
+  inst = {};
+  const counts = {};
+  objs.forEach(o => counts[o.type] = (counts[o.type] || 0) + 1);
+  Object.keys(counts).forEach(t => {
+    const m = new THREE.InstancedMesh(GEO[t], VMAT, counts[t]);
+    m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false;
+    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    inst[t] = m; scene.add(m); counts[t] = 0;
+  });
+  objs.forEach(o => { o.mesh = inst[o.type]; o.i = counts[o.type]++; writeMatrix(o); });
+  Object.values(inst).forEach(m => m.instanceMatrix.needsUpdate = true);
+}
+let inst = {}, totalValue = 1;
+const D = new THREE.Object3D(), ZERO = new THREE.Matrix4().makeScale(0, 0, 0), AX = new THREE.Vector3(), TQ = new THREE.Quaternion();
+function writeMatrix(o) {
+  if (o.state === 2) { o.mesh.setMatrixAt(o.i, ZERO); o.mesh.instanceMatrix.needsUpdate = true; return; }
+  D.position.set(o.x, o.y + (o.bob || 0), o.z);
+  D.rotation.set(0, o.rot, 0);
+  D.quaternion.setFromEuler(D.rotation);
+  if (o.tilt) { AX.set(Math.cos(o.tiltAx), 0, Math.sin(o.tiltAx)); D.quaternion.premultiply(TQ.setFromAxisAngle(AX, o.tilt)); }
+  D.scale.setScalar(1);
+  D.updateMatrix();
+  o.mesh.setMatrixAt(o.i, D.matrix);
+  o.mesh.instanceMatrix.needsUpdate = true;
+}
+
+// ============ Steuerung ============
+const keys = {};
+addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'KeyP' || e.code === 'Escape') togglePause(); });
+addEventListener('keyup', e => keys[e.code] = false);
+let ptr = null, touchStart = null;
+const cv = renderer.domElement;
+cv.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') touchStart = { x: e.clientX, y: e.clientY }; ptr = { x: e.clientX, y: e.clientY, t: e.pointerType }; });
+cv.addEventListener('pointermove', e => { ptr = { x: e.clientX, y: e.clientY, t: e.pointerType }; });
+addEventListener('pointerup', e => { if (e.pointerType !== 'mouse') { touchStart = null; ptr = null; } });
+cv.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') ptr = null; });
+function inputDir() {
+  let x = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
+  let z = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0);
+  if (x || z) { const l = Math.hypot(x, z); return { x: x / l, z: z / l }; }
+  if (!ptr) return { x: 0, z: 0 };
+  // Maus: Richtung vom Bildschirm-Lochpunkt; Touch: virtueller Joystick ab Berührpunkt
+  let dx, dy, full;
+  if (ptr.t === 'mouse') { const sp = screenOf(hole.x, 0, hole.z); dx = ptr.x - sp.x; dy = ptr.y - sp.y; full = Math.min(innerWidth, innerHeight) * 0.25; }
+  else { if (!touchStart) return { x: 0, z: 0 }; dx = ptr.x - touchStart.x; dy = ptr.y - touchStart.y; full = 70; }
+  const l = Math.hypot(dx, dy); if (l < 8) return { x: 0, z: 0 };
+  const k = Math.min(1, l / full);
+  return { x: dx / l * k, z: dy / l * k };
+}
+const V = new THREE.Vector3();
+function screenOf(x, y, z) { V.set(x, y, z).project(camera); return { x: (V.x + 1) / 2 * innerWidth, y: (1 - V.y) / 2 * innerHeight }; }
+
+// ============ Spielzustand ============
+const hole = { x: 0, z: 0, R: 0.6, R2: 0.36, vis: 0.6 };
+let state = 'menu', timeLeft = 120, score = 0, eaten = 0, combo = 0, comboT = 0, lastRank = 0, paused = false;
+let best = Number(AC ? AC.getScore(KEY) : 0) || 0;
+$('hBest').textContent = best;
+
+function startRound() {
+  buildTown();
+  const R0 = 0.6 + 0.12 * lvlOf('start');
+  Object.assign(hole, { x: 15, z: 30, R: R0, R2: R0 * R0, vis: R0 });
+  timeLeft = 120 + 15 * lvlOf('time'); score = 0; eaten = 0; combo = 0; lastRank = rankIdx(R0);
+  state = 'play'; paused = false;
+  $('modal').style.display = 'none';
+  setTimeout(() => $('hint').style.opacity = 0, 6000);
+  banner('Los!');
+}
+function banner(t) { const b = $('banner'); b.textContent = t; b.style.opacity = 1; clearTimeout(banner.t); banner.t = setTimeout(() => b.style.opacity = 0, 1400); }
+function popText(txt, x, y, z, big) {
+  if (document.querySelectorAll('.pop').length > 14) return;
+  const s = screenOf(x, y, z), d = document.createElement('div');
+  d.className = 'pop' + (big ? ' big' : ''); d.textContent = txt; d.style.left = s.x + 'px'; d.style.top = s.y + 'px';
+  document.body.appendChild(d); setTimeout(() => d.remove(), 900);
+}
+
+function swallow(o) {
+  o.state = 2; writeMatrix(o);
+  combo = comboT > 0 ? combo + 1 : 1; comboT = 1.2;
+  const mult = 1 + Math.min(combo - 1, 20) * 0.05;
+  const pts = Math.round(o.v * 10 * mult);
+  score += pts; eaten += o.v;
+  hole.R2 += GROW * (1 + 0.08 * lvlOf('grow')) * o.v;
+  hole.R = Math.sqrt(hole.R2);
+  if (o.v >= 16 || Math.random() < 0.35) popText('+' + pts, hole.x, 0, hole.z, o.v >= 45);
+  if (o.type === 'church') { banner('⛪ Die Kirche ist weg!'); snd('explosion'); }
+  else snd('pop', clamp(1.6 - Math.log2(1 + o.v) * 0.18, 0.5, 1.6));
+  if (combo > 0 && combo % 10 === 0) { banner(`Combo ×${combo}!`); snd('coin'); }
+  const ri = rankIdx(hole.R);
+  if (ri > lastRank) { lastRank = ri; banner('Du bist jetzt: ' + RANKS[ri][1]); snd('powerup'); }
+}
+
+function update(dt) {
+  if (state !== 'play' || paused) return;
+  timeLeft -= dt; comboT -= dt;
+  if (timeLeft <= 0) { timeLeft = 0; return endRound(); }
+  // Loch bewegen
+  const d = inputDir(), sp = (6.5 + hole.R * 0.9) * (1 + 0.08 * lvlOf('speed'));
+  hole.x = clamp(hole.x + d.x * sp * dt, -MAP + hole.R * 0.6, MAP - hole.R * 0.6);
+  hole.z = clamp(hole.z + d.z * sp * dt, -MAP + hole.R * 0.6, MAP - hole.R * 0.6);
+  hole.vis += (hole.R - hole.vis) * Math.min(1, dt * 4);
+  const R = hole.vis, sog = 1 + 0.3 * lvlOf('sog');
+
+  for (const o of objs) {
+    if (o.state === 2) continue;
+    if (o.state === 1) { // fällt
+      o.vy += 30 * dt; o.y -= o.vy * dt;
+      const lim = Math.max(0, R - o.need * 0.6);
+      o.x += (hole.x - o.x) * Math.min(1, dt * 2.5); o.z += (hole.z - o.z) * Math.min(1, dt * 2.5);
+      const dx = o.x - hole.x, dz = o.z - hole.z, dd = Math.hypot(dx, dz);
+      if (dd > lim && dd > 0) { o.x = hole.x + dx / dd * lim; o.z = hole.z + dz / dd * lim; }
+      o.tilt = Math.min(1.5, o.tilt + o.spin * dt);
+      if (o.y < -(o.h + 4) || o.y < -PIT_D + 5) swallow(o); else writeMatrix(o);
+      continue;
+    }
+    let moved = false;
+    // KI: fahren, gehen, grasen
+    if (o.drive) {
+      if (o.axis === 'z') { o.z += o.drive * dt; if (o.z > MAP + 6) o.z = -MAP - 6; if (o.z < -MAP - 6) o.z = MAP + 6; }
+      else { o.x += o.drive * dt; if (o.x > MAP + 6) o.x = -MAP - 6; if (o.x < -MAP - 6) o.x = MAP + 6; }
+      moved = true;
+    } else if (o.walk) {
+      o.wt -= dt;
+      const flee = o.type === 'person' && o.need < hole.R && Math.hypot(o.x - hole.x, o.z - hole.z) < hole.R + 4;
+      if (o.wt < 0) { o.wt = rnd(2, 5); o.dir = o.line !== undefined ? (Math.random() < .5 ? 0 : Math.PI) + (o.axis === 'x' ? Math.PI / 2 : 0) : rnd(0, 7); }
+      let dir = o.dir;
+      if (flee) dir = Math.atan2(o.x - hole.x, o.z - hole.z);
+      const s = (o.type === 'cow' ? 0.8 : flee ? 3.2 : 1.3) * o.walk;
+      o.x += Math.sin(dir) * s * dt; o.z += Math.cos(dir) * s * dt; o.rot = dir;
+      if (o.cow) { o.x = clamp(o.x, o.cow.cx - 11, o.cow.cx + 11); o.z = clamp(o.z, o.cow.cz - 11, o.cow.cz + 11); }
+      if (o.line !== undefined && !flee) { if (o.axis === 'x') o.z += (o.line - o.z) * dt; else o.x += (o.line - o.x) * dt; }
+      o.x = clamp(o.x, -MAP + 1, MAP - 1); o.z = clamp(o.z, -MAP + 1, MAP - 1);
+      if (o.type === 'person') o.bob = Math.abs(Math.sin(performance.now() / 140 + o.i)) * 0.08;
+      moved = true;
+    }
+    // Loch-Wechselwirkung
+    const dx = o.x - hole.x, dz = o.z - hole.z, dist = Math.hypot(dx, dz);
+    if (o.need < R) {
+      if (dist < R - o.need * 0.35) {
+        o.state = 1; o.vy = 0; o.tiltAx = Math.atan2(dz, dx) + Math.PI / 2; o.spin = rnd(1.5, 3.5) * (Math.random() < .5 ? -1 : 1);
+        o.drive = 0; o.walk = 0; writeMatrix(o); continue;
+      }
+      if (dist < R + o.need * 0.8 * sog) { // am Rand: kippen und hineinrutschen
+        const pull = (R + o.need * 0.8 * sog - dist) * 2.2 * sog * dt;
+        o.x -= dx / dist * pull; o.z -= dz / dist * pull;
+        o.tiltAx = Math.atan2(dz, dx) + Math.PI / 2; o.tilt = -Math.min(0.5, (R + o.need - dist) * 0.4);
+        o.drive = 0; moved = true;
+      } else if (o.tilt) { o.tilt *= 0.9; if (Math.abs(o.tilt) < 0.01) o.tilt = 0; moved = true; }
+    } else if (dist < R + o.need * 0.5) { // zu groß: wackelt nur
+      o.tiltAx = Math.atan2(dz, dx) + Math.PI / 2; o.tilt = -Math.sin(performance.now() / 60) * 0.03 * Math.min(1, R / o.need); moved = true;
+    } else if (o.tilt) { o.tilt = 0; moved = true; }
+    if (moved) writeMatrix(o);
+  }
+  if (score > best) { best = score; $('hBest').textContent = best; }
+}
+
+function endRound() {
+  state = 'over';
+  const pct = Math.round(eaten / totalValue * 100);
+  const coins = Math.round(score / 40);
+  save.coins += coins; writeSave();
+  const prevBest = Number(AC ? AC.getScore(KEY) : 0) || 0;
+  if (score > prevBest && AC) AC.saveScore(KEY, score);
+  snd('gameOver');
+  $('mTitle').textContent = '⏱ Zeit um!';
+  $('mText').textContent = `Am Ende warst du ein ${RANKS[rankIdx(hole.R)][1]} mit ${hole.R.toFixed(1).replace('.', ',')} m Radius.`;
+  $('mStats').hidden = false;
+  $('mStats').innerHTML = `<div>Punkte<b>${score}</b></div><div>Rekord<b>${Math.max(score, prevBest)}</b></div><div>Stadt verschluckt<b>${pct} %</b></div><div>Münzen<b>+${coins} 🪙</b></div>`;
+  $('mBtn').textContent = 'Nochmal';
+  $('modal').style.display = 'flex';
+  renderShop();
+}
+
+function renderShop() {
+  $('coins').textContent = save.coins;
+  $('shopList').innerHTML = UPS.map(u => {
+    const l = lvlOf(u.id), maxed = l >= u.max, c = costOf(u);
+    return `<div class="up"><div class="ic">${u.icon}</div><div><b>${u.name}</b> <small>${u.desc} · Stufe ${l}/${u.max} · ${u.fx(l)}</small></div>
+      <button data-id="${u.id}" ${maxed || save.coins < c ? 'disabled' : ''}>${maxed ? 'MAX' : c + ' 🪙'}</button></div>`;
+  }).join('');
+}
+$('shopList').addEventListener('click', e => {
+  const id = e.target.dataset && e.target.dataset.id; if (!id) return;
+  const u = UPS.find(x => x.id === id), c = costOf(u);
+  if (lvlOf(id) >= u.max || save.coins < c) return;
+  save.coins -= c; save.levels[id] = lvlOf(id) + 1; writeSave(); snd('coin'); renderShop();
+});
+$('mShop').addEventListener('click', () => { const s = $('shop'); s.hidden = !s.hidden; renderShop(); });
+$('mBtn').addEventListener('click', () => { snd('jump'); startRound(); });
+function togglePause() {
+  if (state !== 'play') return;
+  paused = !paused; $('pauseBtn').textContent = paused ? '▶' : '⏸';
+  if (paused) banner('Pause'); else banner('Weiter');
+}
+$('pauseBtn').addEventListener('click', togglePause);
+const soundLabel = () => { $('soundBtn').textContent = AC && AC.isMuted() ? '🔇' : '🔊'; };
+$('soundBtn').addEventListener('click', () => { if (AC) AC.toggleMute(); soundLabel(); });
+soundLabel();
+document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play' && !paused) togglePause(); });
+
+// ============ HUD & Kamera ============
+function hud() {
+  const t = Math.ceil(timeLeft);
+  $('time').textContent = `⏱ ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+  $('time').classList.toggle('low', t <= 15);
+  $('hScore').textContent = score;
+  $('hPct').textContent = Math.floor(eaten / totalValue * 100);
+  const ri = rankIdx(hole.R), lo = RANKS[ri][0], hi = RANKS[ri + 1] ? RANKS[ri + 1][0] : 16;
+  $('rank').textContent = `${RANKS[ri][1]} · ${hole.R.toFixed(1).replace('.', ',')} m` + (combo > 2 && comboT > 0 ? `  ·  Combo ×${combo}` : '');
+  $('growFill').style.width = clamp((hole.R - lo) / (hi - lo) * 100, 0, 100) + '%';
+}
+let camH = 10;
+function placeCamera(dt) {
+  const want = 7 + hole.vis * 4.8;
+  camH += (want - camH) * Math.min(1, dt * 2);
+  camera.position.set(hole.x, camH, hole.z + camH * 0.5);
+  camera.lookAt(hole.x, 0, hole.z - hole.vis * 0.2);
+  holeG.position.set(hole.x, 0, hole.z);
+  holeMask.scale.setScalar(hole.vis);
+  pit.scale.set(hole.vis, PIT_D, hole.vis); pit.position.y = -PIT_D / 2 + 0.01;
+  pitFloor.scale.setScalar(hole.vis); pitFloor.position.y = -PIT_D + 0.02;
+  rim.scale.setScalar(hole.vis);
+  rim.material.color.setHSL(0.74 - Math.min(0.2, combo * 0.01), 0.9, 0.62 + (comboT > 0 ? 0.08 : 0));
+  const ext = 18 + hole.vis * 4;
+  sun.position.set(hole.x + 25, 50, hole.z + 15); sun.target.position.set(hole.x, 0, hole.z);
+  const sc = sun.shadow.camera;
+  if (sc.right !== ext) { sc.left = sc.bottom = -ext; sc.right = sc.top = ext; sc.far = 140; sc.updateProjectionMatrix(); }
+}
+
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+
+// Vorschau hinter dem Startmenü
+buildTown();
+const clock = new THREE.Clock();
+let menuT = 0;
+function loop() {
+  requestAnimationFrame(loop);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  if (state === 'menu') { menuT += dt * 0.08; hole.x = Math.sin(menuT) * 30; hole.z = Math.cos(menuT * 0.7) * 30; }
+  update(dt);
+  placeCamera(dt);
+  if (state === 'play') hud();
+  renderer.render(scene, camera);
+}
+loop();
+})();
+</script>
+</body>
+</html>
