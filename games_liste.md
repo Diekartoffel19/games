@@ -2,7 +2,7 @@
 
 Dieses Dokument enthält:
 1. **🚀 Engineering-Blueprint:** Schritt-für-Schritt-Anleitung & Code-Vorlage für die Konvertierung / Neuentwicklung von Spielen in **Three.js 3D** (kompatibel mit dem Repository-Stack).
-## 🧊 Bestehende 3D-Spiele (66 Spiele)
+## 🧊 Bestehende 3D-Spiele (67 Spiele)
 3. **⭐ Top 3D-Upgrade-Kandidaten (5 Spiele):** Die 2D-Spiele, bei denen ein 3D-Upgrade massiven spielerischen & visuellen Mehrwert liefert.
 4. **🚫 Entfernte 2D-Titel & Begründung:** Warum 55 Minigames (wie *Tetris*, *2048*, *Spire*, *Pixel Alchemy*) bewusst in 2D bleiben und nicht portiert werden sollten.
 
@@ -145,7 +145,7 @@ Alle 3D-Spiele in diesem Projekt laufen **ohne Build-Step**, direkt im Browser v
 
 ---
 
-## 🧊 Bestehende 3D-Spiele (66 Spiele)
+## 🧊 Bestehende 3D-Spiele (67 Spiele)
 
 Diese Spiele sind bereits vollumfänglich in **Three.js / WebGL** realisiert:
 
@@ -217,6 +217,7 @@ Diese Spiele sind bereits vollumfänglich in **Three.js / WebGL** realisiert:
 | 64 | 🥾 **Wattführer 3D** | [`games/wattfuehrer.html`](games/wattfuehrer.html) | `sim` | Three.js | Seeded Heightmap-Watt mit verzweigten Prielen, Furten & Schlick; Echtzeit-Tide füllt zuerst die Priele (Wasser-Shader mit Schaumkante), Tiefe bestimmt Tempo & Gefahr; Gruppe per Ketten-Steering, Peilstab mit 15-Min-Prognose, Pricken, Pfeife; 6 Touren inkl. Nebel, Springflut & Nacht |
 | 65 | 📄 **Faltwerk 3D** | [`games/faltwerk.html`](games/faltwerk.html) | `puzzle` | Three.js | Flache Origami-Geometrie (Facetten mit konvexem Clipping, Spiegelung und Lagenreihenfolge), 180°-Faltanimation um die Faltachse, Fangpunkte und 22,5°-Winkelraster, Form-/Farbabgleich auf 128×128-Raster mit 8 Symmetrien, gemütliche Low-Poly-Schreibtischszene |
 | 66 | 🏔️ **Lawinenwart 3D** | [`games/lawinenwart.html`](games/lawinenwart.html) | `sim` | Three.js | Heightmap 64×64 mit flat-shaded Diorama, Schneedecken-Schichtmodell (Last, Bindung, Nässe durch Sonne und Temperatur, Triebschnee im Lee), zelluläre Lawinen mit Mitreißen und Ablagerung, InstancedMesh-Schneebrocken, Staubwolke, Skifahrer und Sessel, Tag-Nacht-Licht, Web-Audio-Explosionen |
+| 67 | 🫠 **Wackelstadt: Ragdoll-Sandbox** | [`games/wackelstadt.html`](games/wackelstadt.html) | `physics` | Three.js + cannon.js | Offene Low-Poly-Kleinstadt (16 Blöcke, Straßenraster) mit wackeligen Knetfiguren: Laufen über cannon.js-Kugelkörper, Wackeln über Feder-Offsets (Kopf, Hände, Oberkörper-Neigung) aus der Beschleunigung, Umkippen als eigene Verlet-Ragdoll (9 Partikel, Stäbe, Kollision mit allen statischen OBBs, Autos, Kisten und stehenden Figuren), Aufstehen mit Pose-Überblendung. Greifen, Tragen & Werfen von Kisten, Bällen, Melonen, Paketen – und Passanten. Vier fahrbare Autos mit Raycast-Federung (Knutschkugel, Pritschenwagen, Flitzer, Monstertruck), KI-Verkehr im Rechtsverkehr mit Abbiegen, Bremsen & Hupen, Fahrer rausschubsen. Jobs: Paketdienst (Zustand zählt), Pizza-Express (Zeitlimit, Pizza im Auto mitnehmen), Müllabfuhr (Säcke in den Container werfen); Stunt-Geld für Sprünge & Überschläge, Bolzplatz-Tore, 12 versteckte goldene Gummienten. Kleiderschrank (10 Farben, 7 Hüte) und Garage, Minimap, Ziel-Kompass, Joystick-/Button-Touch-Steuerung und WASD + Maus, gespeichert in `wackelstadt_save` |
 
 *(Zusätzliches 3D-Entwicklertool: [`git/index.html`](git/index.html) – GitHistory 3D Commit-Visualizer mit Shadern).*
 
