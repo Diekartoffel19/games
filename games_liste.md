@@ -2,7 +2,7 @@
 
 Dieses Dokument enthält:
 1. **🚀 Engineering-Blueprint:** Schritt-für-Schritt-Anleitung & Code-Vorlage für die Konvertierung / Neuentwicklung von Spielen in **Three.js 3D** (kompatibel mit dem Repository-Stack).
-## 🧊 Bestehende 3D-Spiele (62 Spiele)
+## 🧊 Bestehende 3D-Spiele (64 Spiele)
 3. **⭐ Top 3D-Upgrade-Kandidaten (5 Spiele):** Die 2D-Spiele, bei denen ein 3D-Upgrade massiven spielerischen & visuellen Mehrwert liefert.
 4. **🚫 Entfernte 2D-Titel & Begründung:** Warum 55 Minigames (wie *Tetris*, *2048*, *Spire*, *Pixel Alchemy*) bewusst in 2D bleiben und nicht portiert werden sollten.
 
@@ -145,7 +145,7 @@ Alle 3D-Spiele in diesem Projekt laufen **ohne Build-Step**, direkt im Browser v
 
 ---
 
-## 🧊 Bestehende 3D-Spiele (62 Spiele)
+## 🧊 Bestehende 3D-Spiele (64 Spiele)
 
 Diese Spiele sind bereits vollumfänglich in **Three.js / WebGL** realisiert:
 
@@ -213,6 +213,8 @@ Diese Spiele sind bereits vollumfänglich in **Three.js / WebGL** realisiert:
 | 60 | 🚛 **Fernfahrer 3D: Endlose Welt** | [`games/fernfahrer.html`](games/fernfahrer.html) | `sim` | Three.js | Freie Fahrzeugwahl vom Go-Kart über Kleinwagen, Pickup und Sattelzug (Auflieger-Kinematik am Königszapfen) bis zum 220-t-Minenkipper. Endlose Welt aus 220-m-Zellen: Knoten-Straßennetz mit Bézier-Kurven, Gelände aus Value-Noise (Hügel, Berge, Schnee), Straßen schneiden sich ins Gelände ein, Dörfer an Kreuzungen, Wälder, Felder, Windräder, Lager mit Rampe. KI-Verkehr fährt rechts, biegt ab und hupt. Aufträge mit Express-Bonus, Zeitlimit und Ladungsschaden, Kipper kippt die Mulde. Nitro, Schanzen mit Sprung-Geld, Münzreihen, Drift-Punkte, Blitzer, Anpassen-Menü (Lackierung, Felgen, freies Tuning, Welt-Einstellung: Kurven gerade bis Serpentinen, Gelände flach bis bergig), Kipper walzt Bäume und Autos platt, Tag/Nacht mit Scheinwerfern, Partikel, Minimap. Alle Modelle in Blender gebaut (`games/models/fernfahrer.blend`) |
 | 61 | 🕳️ **Gullyloch 3D: Die Stadt verschwindet** | [`games/gullyloch.html`](games/gullyloch.html) | `action` | Three.js | Wachsendes Loch in einer Low-Poly-Kleinstadt (14 Blender-Modelle: Pylone, Gartenzwerg, Mülltonne, Hydrant, Bank, Laterne, Baum, Auto, Kuh, Kiosk, Haus, Bus, Kirche, Passant): das Loch ist per Stencil-Buffer echt aus dem Boden geschnitten, Objekte kleiner als der Lochradius kippen am Rand, rutschen hinein und fallen mit Drehung in den Schacht; Wachstum über Flächen-Wert (R² + Wert), 6 Größenstufen von Gully bis Schwarzes Loch, Kamera zoomt mit; fahrende Autos & Busse im Rechtsverkehr, Passanten flüchten, Kühe grasen auf der Weide; ein InstancedMesh pro Modelltyp (14 Draw-Calls für ~750 Objekte), Combo-Multiplikator, 2-Minuten-Runde, Maus-/WASD-/Touch-Joystick-Steuerung. Upgrade-Shop „Kanalamt“: Münzen aus Punkten für Größerer Deckel, Turbo-Kanal, Überstunden, Sog und Verdauung, gespeichert in `gullyloch_save` |
 | 62 | 🎳 **Kellerbowling 3D** | [`games/kellerbowling.html`](games/kellerbowling.html) | `physics` | Three.js + cannon.js | 10-Pin-Bowling in einer schummrigen Neon-Kellerbahn (Kegel, Kugel, Pinsetter-Haube, Kugelrücklauf, Sofa, Stehtisch mit Bier, Hängelampe & Pokal in Blender modelliert, echte Maße: Kegel 38,1 cm, Kugel r 10,8 cm, Bahn 18,29 m): Kegel-Physik mit Kugel-/Quader-Hülle auf einer Ebene (Kegel bleiben statisch, bis die Kugel kommt – ~2 ms statt 450 ms Rechenzeit pro Sim-Sekunde), Pit & Rinne als Fall-Animation; drei Pendel-Anzeigen (Richtung, Schwung mit Perfekt-Fenster, Effet), Haken erst nach der Ölzone, Rinnen-Kugel („Pudel!“), Zeitlupe beim ersten Kegelkontakt, Verfolger- und Pin-Kamera, korrekte Wertung inkl. 10. Frame mit Selbsttest, prozedurales Klappern (gefiltertes Rauschen nach Aufprallgeschwindigkeit) & Roll-Grollen, 4 Nachbarbahnen als Kulisse. Upgrade-Shop „Tresen“: Bierdeckel-Grip, Magnesia, Schwere Kugel, Polierter Lack, Zielhilfe (bis zur Kurven-Vorschau), Stammtisch-Glück, gespeichert in `kellerbowling_save` |
+| 63 | 🚗 **Phantomstau 3D** | [`games/phantomstau.html`](games/phantomstau.html) | `sim` | Three.js | IDM-Verkehrssimulation auf Ringstrecke (Sugiyama-Experiment), Stauwellen im Raum-Zeit-Diagramm, Schatten-Sim „ohne dich“ für CO₂-Vergleich, 6 Level |
+| 64 | 🥾 **Wattführer 3D** | [`games/wattfuehrer.html`](games/wattfuehrer.html) | `sim` | Three.js | Seeded Heightmap-Watt mit verzweigten Prielen, Furten & Schlick; Echtzeit-Tide füllt zuerst die Priele (Wasser-Shader mit Schaumkante), Tiefe bestimmt Tempo & Gefahr; Gruppe per Ketten-Steering, Peilstab mit 15-Min-Prognose, Pricken, Pfeife; 6 Touren inkl. Nebel, Springflut & Nacht |
 
 *(Zusätzliches 3D-Entwicklertool: [`git/index.html`](git/index.html) – GitHistory 3D Commit-Visualizer mit Shadern).*
 
@@ -232,9 +234,9 @@ Diese 5 Spiele sind aktuell in 2D umgesetzt, profitieren jedoch **enorm von eine
 
 ---
 
-## 🚫 Warum 60 Spiele bewusst in 2D bleiben (Entfernungs-Begründung)
+## 🚫 Warum 61 Spiele bewusst in 2D bleiben (Entfernungs-Begründung)
 
-Die restlichen 60 Spiele wurden aus der 3D-Kandidatenliste entfernt, da eine 3D-Konvertierung dem Gameplay schaden würde oder keinen Sinn ergibt:
+Die restlichen 61 Spiele wurden aus der 3D-Kandidatenliste entfernt, da eine 3D-Konvertierung dem Gameplay schaden würde oder keinen Sinn ergibt:
 
 1. **Reine Gitter- & Zahlenspiele (Grid Classics & Terminal Roguelikes):**
    - *2048, Tetris, Snake, Breakout, Doodle Jump, Frogger, Memory Match, HEAP//BREACH (`games/heapbreach.html`), Bubble Fusion (`games/bubblefusion.html`)*  
@@ -287,3 +289,7 @@ Die restlichen 60 Spiele wurden aus der 3D-Kandidatenliste entfernt, da eine 3D-
 15. **Multiplayer-Arena aus der Vogelperspektive (Wurmarena):**
    - *Wurmarena: Multiplayer-Schlangen-Arena (`games/wurmarena.html`)*  
    *Begründung:* Das Spiel lebt von der Draufsicht auf eine große Kreis-Arena: Man muss gleichzeitig den eigenen Körper, fremde Schlangenkörper und Futterfelder überblicken, um andere abzuschneiden. Der Netzcode (WebRTC-Stern mit PeerJS-Raum-Codes und Relais-Fallback aus Stadium Rush) überträgt nur Kopfposition, Winkel und Masse – Körper werden aus der Kopfspur rekonstruiert, was in 2D billig und exakt ist.
+
+16. **Wellenfeld-Simulation im Gebäudeschnitt:**
+   - *Hellhörig (`games/hellhoerig.html`)*  
+   *Begründung:* Das Spiel ist ein Querschnitt durchs Mietshaus, auf dem eine echte 2D-Wellengleichung (160×100 Zellen, mehrere Substeps pro Frame) live als Heatmap läuft. Gerade die flache Schnittansicht macht sichtbar, wie Schall an Ziegelwänden reflektiert, durch Holzdielen nach unten sickert und durchs Treppenhaus wandert – und wo Teppich oder Regal ihn bremsen. Eine 3D-Ansicht würde Wände und Decken vor das Wellenfeld schieben, und eine 3D-Wellengleichung bräuchte bei gleicher Auflösung das Hundertfache an Rechenzeit, ohne dem Dämm-Puzzle etwas hinzuzufügen.
