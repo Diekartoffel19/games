@@ -547,6 +547,7 @@ const Snd = {
       for (let i = 0; i < d.length; i++) d[i] = (i < 3 ? (i % 2 ? -1 : 1) : (Math.random() * 2 - 1) * Math.exp(-i / (c.sampleRate * 0.002)));
       const s = c.createBufferSource(); s.buffer = b; const g = c.createGain(); g.gain.value = strength;
       s.connect(g); g.connect(this.master); s.start(t);
+      return s;
     } catch (e) {}
   },
   grain(src, pos, rate, reverse) {
@@ -861,11 +862,13 @@ function startPlay(kind) {
           if (dur > 0.005) { s.start(when, clamp(off, 0, tb.dur), dur); P.nodes.push(s); }
         } catch (e) {}
       }
+      let ck = null;
       if (kind !== 'source' && k > 0 && sg.start >= from) {
         const strength = 0.08 + Math.min(1, (segs[k - 1].kOut || 0) + (sg.kIn || 0)) * 0.9;
-        Snd.click(when, strength);
-      } else if (kind !== 'source' && k === 0 && sg.kIn) Snd.click(when, 0.5);
-      if (kind === 'source' && k > 0) Snd.click(when, 0.06);
+        ck = Snd.click(when, strength);
+      } else if (kind !== 'source' && k === 0 && sg.kIn) ck = Snd.click(when, 0.5);
+      if (kind === 'source' && k > 0) ck = Snd.click(when, 0.06);
+      if (ck) P.nodes.push(ck); // geplante Knackser beim Stoppen mit abbrechen
     });
   }
   syncPlayBtn();
@@ -1503,7 +1506,7 @@ function chipUp(e) {
 function holdBtn(id, fn) {
   const b = $(id); let iv = null, to = null;
   const stop = () => { clearTimeout(to); clearInterval(iv); to = iv = null; };
-  b.addEventListener('pointerdown', e => { if (!canEdit()) return; e.preventDefault(); fn(); to = setTimeout(() => { iv = setInterval(fn, 60); }, 350); });
+  b.addEventListener('pointerdown', e => { if (!canEdit()) return; e.preventDefault(); fn(); to = setTimeout(() => { iv = setInterval(() => { if (canEdit()) fn(); else stop(); }, 60); }, 350); });
   ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => b.addEventListener(ev, stop));
   b.addEventListener('click', e => { if (e.detail === 0 && canEdit()) fn(); });
 }
@@ -1554,11 +1557,13 @@ function wordJump(d) {
 }
 function zoom(d) { if (!G) return; G.zoom = clamp(G.zoom + d, 0, ZOOMS.length - 1); Snd.key(); }
 function toggleMagnet() { if (!canEdit() || L.snap === 'none') return; G.magnet = !G.magnet; toast(G.magnet ? '🧲 Magnet an: Marken rasten in Pausen ein.' : '🧲 Magnet aus: freier Schnitt.'); refresh(); }
-function toggleSound() { if (AC) AC.toggleMute(); syncSound(); if (AC && AC.isMuted()) { if (G && G.play && !G.airing) stopPlay(); TTS.stop(); Snd.stopBed(); } }
+function toggleSound() { if (AC) AC.toggleMute(); syncSound(); if (Snd.master) Snd.master.gain.value = AC && AC.isMuted() ? 0 : 0.9; if (AC && AC.isMuted()) { if (G && G.play && !G.airing) stopPlay(); TTS.stop(); Snd.stopBed(); } }
 
 // ---------------------------------------------------------------- Tastatur
 addEventListener('keydown', e => {
   const k = e.key;
+  if (e.repeat && (k === 'Enter' || k === ' ')) { e.preventDefault(); return; } // gehaltene Taste soll nicht durch Air/Ende/Briefing rattern
+  if ((k === 'Enter' || k === ' ') && e.target.closest && e.target.closest('.ov')) return; // fokussierter Overlay-Button: native Aktivierung
   if (!$('menu').classList.contains('hidden')) {
     const n = parseInt(k, 10);
     if (n >= 1 && n <= LEVELS.length && n <= PROG.unlocked) { openBrief(n - 1); e.preventDefault(); }
@@ -1656,8 +1661,11 @@ $('recGo').addEventListener('click', async () => {
   if (!c || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { msg.textContent = '❌ Dieser Browser kann hier nicht aufnehmen. Macht nichts – die sechs Bänder funktionieren ohne Mikrofon.'; return; }
   msg.textContent = 'Frage nach Mikrofon-Erlaubnis …';
   let stream;
+  $('recGo').disabled = true; // kein zweiter getUserMedia-Aufruf während der Erlaubnis-Abfrage
   try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } }); }
-  catch (e) { msg.textContent = '❌ Kein Mikrofon oder Zugriff verweigert. Das Spiel geht natürlich auch ohne.'; return; }
+  catch (e) { $('recGo').disabled = false; msg.textContent = '❌ Kein Mikrofon oder Zugriff verweigert. Das Spiel geht natürlich auch ohne.'; return; }
+  $('recGo').disabled = false;
+  if ($('rec').classList.contains('hidden')) { stream.getTracks().forEach(t => t.stop()); return; } // Dialog inzwischen verlassen
   try {
     const srcN = c.createMediaStreamSource(stream);
     const proc = c.createScriptProcessor(4096, 1, 1);

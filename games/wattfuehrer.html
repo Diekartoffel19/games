@@ -135,7 +135,7 @@
   kbd { background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.3); border-radius: 5px; padding: 0 5px; font-family: inherit; font-weight: 800; color: #fff; }
 
   .modal {
-    position: fixed; inset: 0; z-index: 60; background: rgba(6, 18, 28, 0.55); display: none; align-items: center; justify-content: center;
+    position: fixed; inset: 0; z-index: 45; background: rgba(6, 18, 28, 0.55); display: none; align-items: center; justify-content: center;
     padding: calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));
   }
   .wcard {
@@ -175,7 +175,7 @@
   .ctrl { font-size: 0.78rem !important; color: #9fbcc7 !important; }
 
   #touch { display: none; }
-  body.inmenu #hud, body.inmenu #tide, body.inmenu #compass, body.inmenu #depth, body.inmenu #touch, body.inmenu #hint { visibility: hidden; }
+  body.inmenu #hud, body.inmenu #tide, body.inmenu #compass, body.inmenu #depth, body.inmenu #touch, body.inmenu #hint, body.inmenu #tip, body.inmenu #endBtn, body.inmenu #labels, body.inmenu #msg { visibility: hidden; }
   body.touch #touch { display: block; }
   body.touch #hint { display: none; }
   body.touch #depth { bottom: calc(196px + env(safe-area-inset-bottom)); font-size: 0.8rem; }
@@ -453,7 +453,7 @@ terrMat.onBeforeCompile = sh => {
     float rip = sin(vWP.z * 2.7 + sin(vWP.x * 0.45) * 2.0) * 0.035 * flatF;
     diffuseColor.rgb *= (1.0 + rip);
     diffuseColor.rgb *= mix(1.0, 0.58, wet * flatF);
-    float under = smoothstep(uWater, uWater - 1.0, vWP.y);
+    float under = 1.0 - smoothstep(uWater - 1.0, uWater, vWP.y);
     diffuseColor.rgb = mix(diffuseColor.rgb, uTint, under * 0.6);`);
 };
 
@@ -780,7 +780,7 @@ function buildDecor(rand) {
     dummy.position.set(x, h + 0.03, z); dummy.rotation.set(0, rand() * 6, 0); const s = 0.7 + rand() * 0.8; dummy.scale.set(s, s * (0.8 + rand() * 0.6), s);
     dummy.updateMatrix(); worms.setMatrixAt(n++, dummy.matrix);
   }
-  worms.count = n; levelGroup.add(worms);
+  worms.count = n; worms.frustumCulled = false; levelGroup.add(worms);
   // Muscheln
   const shells = new THREE.InstancedMesh(GEO.shell, mat(0xffffff, { roughness: 0.4 }), 1400); n = 0;
   for (const m of w.mussels) for (let q = 0; q < 220 && n < 1400; q++) {
@@ -789,7 +789,7 @@ function buildDecor(rand) {
     dummy.position.set(x, hAt(x, z) + 0.04, z); dummy.rotation.set(rand() * 3, rand() * 6, rand() * 3); const s = 0.6 + rand() * 0.8; dummy.scale.set(s * 1.4, s * 0.5, s);
     dummy.updateMatrix(); shells.setMatrixAt(n, dummy.matrix); c.setHSL(0.6, 0.2, 0.22 + rand() * 0.2); shells.setColorAt(n++, c);
   }
-  shells.count = n; levelGroup.add(shells);
+  shells.count = n; shells.frustumCulled = false; levelGroup.add(shells);
   // Warft-Haus
   const isl = w.island;
   const house = new THREE.Group();
@@ -1051,11 +1051,14 @@ function requestRescue(e) {
 }
 function updateHeli(dt) {
   const h = heli;
+  const gone = e => !e.isGuide && (e.state === 'delivered' || e.state === 'gone'); // schon im Ziel oder bereits geborgen
   if (h.state === 'off') {
+    while (h.queue.length && gone(h.queue[0])) h.queue.shift();
     if (!h.queue.length) { h.root.visible = false; h.rope.visible = false; return; }
     h.tgt = h.queue.shift(); h.state = 'in'; h.pos.set(h.tgt.x + 110, 50, h.tgt.z + 80); h.vel.set(0, 0, 0); h.root.visible = true;
   }
   const tg = h.tgt;
+  if ((h.state === 'in' || h.state === 'hover') && gone(tg)) { h.state = 'out'; h.timer = 0; h.tgt = null; }
   const tgY = () => Math.max(hAt(tg.x, tg.z), G.wl);
   if (h.state === 'in') {
     const aim = new V3(tg.x, tgY() + 19, tg.z), dir = aim.clone().sub(h.pos), d = dir.length();
@@ -1075,6 +1078,7 @@ function updateHeli(dt) {
     }
   } else if (h.state === 'out') {
     h.timer += dt;
+    while (h.queue.length && gone(h.queue[0])) h.queue.shift();
     if (h.queue.length) { h.tgt = h.queue.shift(); h.state = 'in'; }
     else {
       h.vel.lerp(new V3(30, 8, 20), 1 - Math.exp(-dt)); h.pos.addScaledVector(h.vel, dt);
@@ -1106,7 +1110,7 @@ addEventListener('keydown', e => {
     else if (e.code === 'KeyR') togglePricke();
     else if (e.code === 'KeyP' || e.code === 'Escape') pause();
   } else if (G.state === 'pause' && (e.code === 'KeyP' || e.code === 'Escape')) resume();
-  else if (e.code === 'Enter' && $('modal').style.display === 'flex' && !$('mBtn').hidden) $('mBtn').click();
+  else if (e.code === 'Enter' && $('modal').style.display === 'flex' && !$('mBtn').hidden && !(document.activeElement && document.activeElement.tagName === 'BUTTON')) $('mBtn').click();
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; pause(); });
@@ -1175,7 +1179,8 @@ function drawTide(force) {
   if (!G.lv || !world) return;
   const r = tideCv.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
   const W = Math.max(60, Math.round(r.width)), Hh = Math.max(30, Math.round(r.height));
-  if (force || tideCv.width !== W * dpr) { tideCv.width = W * dpr; tideCv.height = Hh * dpr; }
+  const pw = Math.round(W * dpr), ph = Math.round(Hh * dpr);
+  if (force || tideCv.width !== pw || tideCv.height !== ph) { tideCv.width = pw; tideCv.height = ph; }
   const g = tideCv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, Hh);
   const td = G.lv.tide, t1 = tideEnd(), lo = td.lo - 0.2, hi = td.hi + 0.2;
   const X = t => 2 + (t / t1) * (W - 4), Y = v => Hh - 2 - (v - lo) / (hi - lo) * (Hh - 4);
@@ -1217,7 +1222,7 @@ function updateHud() {
   const rising = tideAt(G.t + 1) > G.wl;
   const tFlat = tideTimeFor(world.flatRef + 0.15);
   let txt, warn = false;
-  if (!rising) txt = '↓ Ebbe läuft ab · NW ' + clockAt(lv.tide.tLow);
+  if (!rising && G.t < lv.tide.tLow) txt = '↓ Ebbe läuft ab · NW ' + clockAt(lv.tide.tLow);
   else if (G.wl < world.flatRef + 0.15) { const m = Math.max(0, Math.round((tFlat - G.t) * clockK())); txt = '↑ Flut kommt · Watt nass in ~' + m + ' Min.'; warn = m < 30; }
   else { txt = '⚠ Watt überflutet! HW ' + clockAt(tideEnd()); warn = true; }
   $('tideTxt').textContent = txt; $('tideTxt').classList.toggle('warn', warn);
@@ -1463,7 +1468,7 @@ function checkEnd() {
   if (G.guideRescued) return endLevel(false, 'Der Seenotretter musste <b>dich selbst</b> aus dem Wasser ziehen. Die Gruppe wird vom Rettungsboot abgeholt.');
   if (active.length === 0) {
     if (G.delivered === 0) return endLevel(false, 'Niemand aus deiner Gruppe ist angekommen.');
-    if (guide.inGoal || G.delivered > 0) return endLevel(true);
+    return endLevel(G.delivered >= required());
   }
   if (G.t > tideEnd() + 4) {
     // Hochwasser: wer jetzt noch draußen ist, wird geborgen
@@ -1478,7 +1483,7 @@ function checkEnd() {
 }
 const required = () => Math.ceil(G.lv.group * 0.6);
 function finishTour() {
-  if (G.state !== 'play' || !guide.inGoal) return;
+  if (G.state !== 'play' || G.ending || !guide.inGoal) return;
   const active = tourists.filter(t => t.state !== 'delivered' && t.state !== 'gone');
   for (const t of active) { t.state = 'gone'; t.mesh.root.visible = false; G.rescued++; }
   if (active.length) toast('🚁 ' + active.length + ' zurückgelassene Gäste wurden vom Seenotretter abgeholt.', 'bad');

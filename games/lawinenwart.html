@@ -456,7 +456,7 @@ function resetLevel(li) {
   G.lvl = li; LV = LEVELS[li];
   const r = rngOf(LV.seed * 7919 + 17);
   G.t = T_START; G.charges = LV.charges; G.busy = null; G.accident = null; G.fast = 1; G.minuteAcc = 0; G.rng = rngOf(LV.seed * 31 + 5);
-  G.blasts = 0; G.avalanches = 0; G.chargesUsed = 0; G.dayAv = 0; G.roadBuried = false; G.paused = false; G.spontMorning = 0; G.events = [];
+  G.blasts = 0; G.avalanches = 0; G.chargesUsed = 0; G.dayAv = 0; G.roadBuried = false; G.paused = false; G.spontMorning = 0; G.events = []; G.lastMin = T_START - 1;
   clearTimeout(G.accT); mov.fill(0); vel.fill(0); dep.fill(0); peakI.fill(0); avState.active = false; avState.list = [];
   infra.forEach(it => it.alive = true); LIFTS.forEach(l => l.alive = true); HUT.alive = true;
   PISTEN.forEach((p, pi) => { p.inLevel = LV.pistes.includes(pi); p.closed = !p.inLevel; p.buried = false; });
@@ -620,7 +620,7 @@ function actState(type, z) {
   if (type === 'profile' || type === 'rb') { if (!z.steep) return 'Kein Lawinenhang'; if (z.released) return 'Schon abgegangen'; if (type === 'rb' && z.know >= 2) return 'Profil vorhanden'; if (z.know >= (type === 'rb' ? 1 : 2) && z.know < 4) return 'Schon getestet'; }
   if (type === 'heliS' || type === 'heliL') { if (G.charges < a.ch) return 'Zu wenig Ladungen'; if (!z.steep) return 'Kein Lawinenhang'; if (z.released) return 'Schon abgegangen'; }
   if (type === 'gazex') { if (!z.gazex) return 'Keine Gazex-Anlage'; if (z.gazex.shots <= 0) return 'Gas leer'; if (z.released) return 'Schon abgegangen'; }
-  if (type === 'bully') { if (!z.pistes.length) return 'Keine Piste im Hang'; if (z.theta > 38) return 'Zu steil (> 38°)'; if (z.groomed) return 'Schon verdichtet'; if (z.released) return 'Schon abgegangen'; }
+  if (type === 'bully') { if (!z.steep) return 'Kein Lawinenhang'; if (!z.pistes.length) return 'Keine Piste im Hang'; if (z.theta > 38) return 'Zu steil (> 38°)'; if (z.groomed) return 'Schon verdichtet'; if (z.released) return 'Schon abgegangen'; }
   return '';
 }
 function doAction(type, z = G.sel) {
@@ -668,7 +668,7 @@ function finishAction(b) {
   }
   if (b.type === 'bully') {
     z.groomed = true;
-    const comp = L => { if (!L) return; for (let k = 0; k < L.length - 1; k++) { if (['NS', 'TS', 'SZ'].includes(L[k].k)) { L[k].rho = Math.min(450, L[k].rho + 120); L[k].k = 'VD'; } L[k + 1].bond = Math.min(1, L[k + 1].bond + 0.28); } };
+    const comp = L => { if (!L) return; for (let k = 0; k < L.length - 1; k++) { if (['NS', 'TS', 'SZ'].includes(L[k].k)) { const r0 = L[k].rho; L[k].rho = Math.min(450, r0 + 120); L[k].cm = Math.max(1, Math.round(L[k].cm * r0 / L[k].rho)); L[k].k = 'VD'; /* same mass, thinner layer */ } L[k + 1].bond = Math.min(1, L[k + 1].bond + 0.28); } };
     comp(z.L); comp(z.pub);
     addLog(`🚜 ${z.id} ${z.name} verdichtet – Schneedecke deutlich fester.`, 'good'); snd('powerup');
   }
@@ -738,8 +738,8 @@ function stepMinute() {
   }
 }
 function openLifts() {
-  if (G.phase !== 'morning' || G.busy) return;
-  G.phase = 'day'; G.t = Math.max(G.t, T_OPEN); G.fast = 1;
+  if (G.phase !== 'morning' || G.busy || avState.active || charge.visible) return;
+  G.phase = 'day'; G.t = Math.max(G.t, T_OPEN); G.fast = 1; G.lastMin = Math.floor(G.t) - 1; // skipped morning minutes are not day minutes
   PISTEN.forEach(p => { if (p.inLevel && p.buried) p.closed = true; }); placePoles();
   const running = PISTEN.filter(pisteRunning);
   banner('8:30 – Die Lifte laufen!', `${running.length} Piste${running.length === 1 ? '' : 'n'} offen`);
@@ -755,7 +755,7 @@ function accident(text) {
   G.accident = text; snd('gameOver');
   banner('🚨 Lawinenunfall!', 'Bergrettung alarmiert');
   addLog('🚨 ' + text, 'bad');
-  clearTimeout(G.accT); G.accT = setTimeout(() => endLevel(), 4500);
+  clearTimeout(G.accT); G.accT = setTimeout(function fin() { if (G.paused) G.accT = setTimeout(fin, 300); else endLevel(); }, 4500);
 }
 function endLevel() {
   if (G.phase === 'result') return;
@@ -1203,6 +1203,8 @@ const skierGeo = merge([[Box(1.4, 2.2, 1), 0xffffff, M(0, 2.6)], [new THREE.Sphe
 const SK = 140;
 const skierMesh = new THREE.InstancedMesh(skierGeo, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.7 }), SK);
 skierMesh.count = 0; scene.add(skierMesh);
+// r128 culls InstancedMesh by the base geometry's sphere at the origin, not by the instances
+[treeMesh, chairs, poleMesh, flags, chunkMesh, cloudMesh, setMesh, skierMesh].forEach(m => { m.frustumCulled = false; });
 const skiers = [];
 const JACK = [0xff3b30, 0x2f7bff, 0xffcc00, 0x22c55e, 0xff7ad9, 0xffffff, 0xff8a00, 0x9b5cff];
 function spawnSkiers() {
@@ -1343,7 +1345,7 @@ function pick(x, y) {
 function selectZone(z) {
   if (G.phase === 'menu') return;
   G.sel = z; buildSel(z); setTab('zone'); renderPanel(); snd('playTone', 660, 0.05, 'sine', 0.06);
-  if (innerWidth <= 820 && $('panel').classList.contains('min')) { $('panel').classList.remove('min'); layout(); }
+  if (innerWidth <= 820 && $('panel').classList.contains('min')) { $('panel').classList.remove('min'); $('panelToggle').textContent = '▾'; layout(); }
 }
 function cycleZone(d) {
   const list = steepZones; let k = G.sel ? list.indexOf(G.sel) : -1; k = (k + d + list.length) % list.length; selectZone(list[k]);
@@ -1351,7 +1353,7 @@ function cycleZone(d) {
 const keys = {};
 addEventListener('keydown', e => {
   if (e.repeat && !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
-  keys[e.key] = true;
+  keys[e.key.toLowerCase()] = true;
   const k = e.key.toLowerCase();
   if (k === 'p' || k === 'escape') { if (!$('modal').hidden) return; togglePause(); return; }
   if (!$('modal').hidden) return;
@@ -1365,12 +1367,13 @@ addEventListener('keydown', e => {
   if (k === 'f' && G.phase === 'day') { G.fast = G.fast === 1 ? 3 : 1; updateHudButtons(); }
   for (const t in ACTS) if (ACTS[t].key === k) doAction(t);
 });
-addEventListener('keyup', e => { keys[e.key] = false; });
+addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; }); // lowercase: Shift released before the letter must not stick
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 function keyCam(dt) {
-  if (keys.ArrowLeft || keys.a) cam.yaw += dt * 0.8;
-  if (keys.ArrowRight || keys.d) cam.yaw -= dt * 0.8;
-  if (keys.ArrowUp) cam.pitch = clamp(cam.pitch + dt * 0.6, 0.12, 1.35);
-  if (keys.ArrowDown) cam.pitch = clamp(cam.pitch - dt * 0.6, 0.12, 1.35);
+  if (keys.arrowleft || keys.a) cam.yaw += dt * 0.8;
+  if (keys.arrowright || keys.d) cam.yaw -= dt * 0.8;
+  if (keys.arrowup) cam.pitch = clamp(cam.pitch + dt * 0.6, 0.12, 1.35);
+  if (keys.arrowdown) cam.pitch = clamp(cam.pitch - dt * 0.6, 0.12, 1.35);
   if (keys['+'] || keys['=']) cam.dist = clamp(cam.dist - dt * 500, 350, 1700);
   if (keys['-']) cam.dist = clamp(cam.dist + dt * 500, 350, 1700);
 }
@@ -1384,7 +1387,7 @@ function addLog(txt, cls = '') {
 function banner(t, s = '') { const b = $('banner'); b.innerHTML = t + (s ? `<small>${s}</small>` : ''); b.style.opacity = 1; clearTimeout(banner.t); banner.t = setTimeout(() => b.style.opacity = 0, 1900); }
 let tab = 'zone';
 function setTab(t) { tab = t; document.querySelectorAll('.tabs button[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === t)); renderPanel(); }
-document.querySelectorAll('.tabs button[data-tab]').forEach(b => b.addEventListener('click', () => { setTab(b.dataset.tab); if ($('panel').classList.contains('min')) { $('panel').classList.remove('min'); layout(); } }));
+document.querySelectorAll('.tabs button[data-tab]').forEach(b => b.addEventListener('click', () => { setTab(b.dataset.tab); if ($('panel').classList.contains('min')) { $('panel').classList.remove('min'); $('panelToggle').textContent = '▾'; layout(); } }));
 $('panelToggle').addEventListener('click', () => { $('panel').classList.toggle('min'); $('panelToggle').textContent = $('panel').classList.contains('min') ? '▴' : '▾'; layout(); });
 function renderPanel() {
   if (tab === 'pisten') return renderPisten();
@@ -1429,7 +1432,7 @@ $('pbody').addEventListener('click', e => {
 });
 function renderPisten() {
   if (tab !== 'pisten') return;
-  const open = PISTEN.filter(p => p.inLevel && !p.closed && !p.buried).length;
+  const open = PISTEN.filter(pisteRunning).length;
   let html = `<p class="note">Mindestens <b>${LV.minOpen}</b> Pisten müssen um 8:30 öffnen${LV.must !== undefined ? ', darunter die <b>Weltcup-Strecke</b>' : ''}. Geplant offen: <b>${open}</b>. Gesperrte Pisten sind sicher, bringen aber keine Punkte.</p>`;
   PISTEN.forEach((p, pi) => {
     if (!p.inLevel) return;
@@ -1478,7 +1481,7 @@ $('helpBtn').addEventListener('click', () => showTutorial(0, true));
 function showModal() { $('modal').hidden = false; }
 function hideModal() { $('modal').hidden = true; }
 function showMenu() {
-  G.phase = 'menu'; heliSound(false); skierMesh.count = 0; document.body.classList.add('menu'); G.t = 560; if (G.risk) toggleRisk(); updateSky();
+  G.phase = 'menu'; G.paused = false; heliSound(false); skierMesh.count = 0; document.body.classList.add('menu'); G.t = 560; if (G.risk) toggleRisk(); updateSky();
   const totalStars = save.stars.reduce((s, v) => s + (v || 0), 0);
   $('mbox').innerHTML = `<h1>🏔️ Lawinenwart 3D</h1>
     <p style="text-align:center">Skigebiet Gamskogel, 5:30 Uhr. Um 8:30 öffnen die Lifte. Bis dahin muss jeder Hang über einer offenen Piste sicher sein – mit Schaufel, Hubschrauber und Sprengstoff.</p>
@@ -1584,7 +1587,7 @@ function update(dt) {
   }
   // Minütliche Stabilitätsprüfung
   const m = Math.floor(G.t);
-  if (m !== G.lastMin) { G.lastMin = m; if (G.phase === 'morning' || G.phase === 'day') stepMinute(); }
+  while (G.lastMin < m) { G.lastMin++; if (G.phase === 'morning' || G.phase === 'day') stepMinute(); }
   // Lawine
   if (avState.active) {
     avAcc += dt * 24; const ticks = Math.min(6, Math.floor(avAcc)); avAcc -= ticks;
@@ -1619,7 +1622,7 @@ function loop() {
   if (terrainDirty && (terrainDirty > 1 || posAcc > 0.08)) {
     posAcc = 0;
     updatePositions(); updateColors();
-    if (terrainDirty > 1 || !avState.active) { placeTrees(); placeFlags(); if (G.sel) buildSel(G.sel); }
+    if (terrainDirty > 1 || !avState.active) { placeTrees(); placeFlags(); if (terrainDirty > 1) placePoles(); if (G.sel) buildSel(G.sel); }
     if (avState.active) { // umgerissene Bäume
       let ch = false; trees.forEach(t => { if (t.alive && peakI[t.cell] > 90) { t.alive = false; ch = true; } }); if (ch) placeTrees();
     }

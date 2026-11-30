@@ -523,7 +523,7 @@ function believe(S, b, from) {
   let pick = B.heard[B.heard.length - 1];
   if (hasT(L, b, 'skep')) for (const h of B.heard) if (h.msg.l < pick.msg.l) pick = h;
   B.msg = pick.msg; B.src = pick.from;
-  S.hops.push({ t: S.t, from: pick.from, to: b, msg: pick.msg });
+  S.hops.push({ t: pick.t, from: pick.from, to: b, msg: pick.msg });
   if (b === L.ti && !S.over) evaluate(S);
 }
 function plantError(S, i) {
@@ -547,10 +547,10 @@ function plant(S, i, vi) {
   B.told.push(-1);
   if (defends(L, i, msg)) {
     B.dem = true; B.demSrc = i; ev.res = 'defend';
-    if (!B.bribed) { S.over = { type: 'busted', who: i, from: i }; ev.res = 'busted'; }
+    if (!B.bribed) { S.over = { type: 'busted', who: i, from: i, subj: msg.w }; ev.res = 'busted'; }
     return ev;
   }
-  B.heard.push({ from: -1, msg }); B.srcs.push(-1);
+  B.heard.push({ from: -1, msg, t: S.t }); B.srcs.push(-1);
   if (hasT(L, i, 'skep') && B.srcs.length < 2) { ev.res = 'doubt'; return ev; }
   believe(S, i, -1); ev.res = 'believe';
   return ev;
@@ -642,16 +642,16 @@ function resolveTick(S) {
       S.P[x.a].told.push(b);
       if (B.dem) { e.res = 'late'; ev.push(e); continue; }
       if (B.msg) continue;
-      B.heard.push({ from: x.a, msg: x.msg });
+      B.heard.push({ from: x.a, msg: x.msg, t: S.t });
       if (!B.srcs.includes(x.a)) B.srcs.push(x.a);
       if (defends(L, b, x.msg)) {
         B.dem = true; B.demSrc = b; e.res = 'defend';
-        if (b === L.ti && !S.over) S.over = { type: 'immune', how: 'defend', from: b };
-        else if (B.start && !B.bribed && !S.over) S.over = { type: 'busted', who: b, from: b };
+        if (b === L.ti && !S.over) S.over = { type: 'immune', how: 'defend', from: b, subj: x.msg.w };
+        else if (B.start && !B.bribed && !S.over) S.over = { type: 'busted', who: b, from: b, subj: x.msg.w };
         ev.push(e); continue;
       }
       if (hasT(L, b, 'skep') && B.srcs.length < 2) { e.res = 'doubt'; ev.push(e); continue; }
-      believe(S, b, x.a); e.res = 'believe'; e.msg = B.msg; ev.push(e);
+      believe(S, b, x.a); e.res = 'believe'; e.believed = B.msg; ev.push(e);
     }
   }
   S.t++;
@@ -893,9 +893,10 @@ function renderBg() {
 }
 
 // ---------- Spielzustand ----------
-let G = null, mode = 'menu', paused = false, speed = 1;
+let G = null, mode = 'menu', paused = false, speed = 1, endTimer = null;
 const posCache = new Map();
 function newGame(li) {
+  clearTimeout(endTimer);
   const L = LEVELS[li]; prepLevel(L);
   L.people.forEach((p, i) => { p.col = p.col || COLS[i % COLS.length]; });
   G = { li, L, S: newSim(L), V: [], sel: null, tool: null, running: false, pops: [], chronT: -1, coach: -1, hover: -1, cur: [], youAt: null, keySel: -1,
@@ -925,7 +926,7 @@ function posFor(t) {
     const R = Math.max(R0, k > 1 ? (k - 1) * (2 * rad + 12) / arc : 0);
     mem.forEach((i, j) => {
       const a = k === 1 ? Math.PI / 2 : Math.PI / 2 - arc / 2 + arc * j / (k - 1);
-      out[i] = { x: cx + Math.cos(a) * R * 1.12, y: cy + Math.sin(a) * R * 0.82, home: false, place: pl };
+      out[i] = { x: clamp(cx + Math.cos(a) * R * 1.12, rad + 4, cw - rad - 4), y: clamp(cy + Math.sin(a) * R * 0.82, rad + 4, ch - rad - 4), home: false, place: pl };
     });
   }
   posCache.set(key, out);
@@ -965,7 +966,7 @@ function startTalk(ev, fromTick, noWalk) {
 function finishTalk() {
   const A = G.A;
   syncV();
-  if (G.S.over) { A.phase = 'done'; G.running = false; updateHud(); refreshInfo(); setTimeout(showEnd, 900); return; }
+  if (G.S.over) { A.phase = 'done'; G.running = false; updateHud(); refreshInfo(); endTimer = setTimeout(showEnd, 900); return; }
   if (A.noWalk) { A.phase = 'idle'; A.time = 0; }
   else {
     A.phase = 'walk'; A.time = 0; A.from = A.disp; A.to = G.S.t;
@@ -981,13 +982,13 @@ function land(e) {
     else if (e.res === 'doubt') { V.doubt = true; pop(e.to, '🤨 1/2', '#7b6a55'); }
     else { V.dem = true; pop(e.to, 'Wer sagt sowas?!', '#2f7fd0'); }
     snd('coin');
-    chron(`<div class="ce you"><b>Du</b> → <b>${esc(nm(L, e.to))}</b> <small>(beiläufig, ${esc(PLACES[e.place].short)})</small>: ${msgHTML(L, e.msg)}${e.res === 'doubt' ? ' – 🤨 glaubt es noch nicht ganz' : ''}${e.res === 'busted' ? ' – 🛡️ <b>widerspricht sofort!</b>' : ''}</div>`);
+    chron(`<div class="ce you"><b>Du</b> → <b>${esc(nm(L, e.to))}</b> <small>(beiläufig, ${esc(PLACES[e.place].short)})</small>: ${msgHTML(L, e.msg)}${e.res === 'doubt' ? ' – 🤨 glaubt es noch nicht ganz' : ''}${e.res === 'busted' ? ' – 🛡️ <b>widerspricht sofort!</b>' : e.res === 'defend' ? ' – 🛡️ widerspricht (schweigt dank Bestechung)' : ''}</div>`);
   } else if (e.k === 'tell') {
     const from = G.S.P[e.from], prevMsg = G.V[e.from].msg;
     const muts = e.muts.map(m => `<span class="mut">${MUT_TXT[m]}</span>`).join(' ');
     const how = e.how === 'eager' ? ' <small>(eifrig)</small>' : e.how === 'runde' ? ' <small>(🍺 Runde)</small>' : '';
     let tail = '', cls = '';
-    if (e.res === 'believe') { V.msg = e.msg; V.doubt = false; pop(e.to, e.muts.length ? '!!' : '!', '#e0702a'); snd('pop', 0.9 + Math.random() * 0.4); }
+    if (e.res === 'believe') { V.msg = e.believed || e.msg; if (e.believed && !sameMsg(e.believed, e.msg)) tail = ` – 🤨 ${esc(nm(L, e.to))} glaubt die harmlosere Fassung: ${msgHTML(L, e.believed)}`; V.doubt = false; pop(e.to, e.muts.length ? '!!' : '!', '#e0702a'); snd('pop', 0.9 + Math.random() * 0.4); }
     else if (e.res === 'doubt') { V.doubt = true; pop(e.to, '🤨 1/2', '#7b6a55'); tail = ` – 🤨 ${esc(nm(L, e.to))} zweifelt noch`; snd('playTone', 440, 0.12, 'sine', 0.07); }
     else if (e.res === 'defend') { V.dem = true; pop(e.to, 'Unsinn!', '#2f7fd0'); tail = ` – 🛡️ <b>${esc(nm(L, e.to))}</b>: „Unsinn!“ und startet ein Dementi`; cls = ' dem'; snd('playTone', 300, 0.2, 'triangle', 0.1); }
     else if (e.res === 'late') { pop(e.to, '🙅', '#2f7fd0'); tail = ` – ${esc(nm(L, e.to))} winkt ab, kennt das Dementi`; cls = ' dem'; }
@@ -1247,7 +1248,7 @@ function buildGoal() {
 }
 function relRole(L, i) {
   // Wie reagiert diese Person auf Geschichten über die möglichen Hauptpersonen?
-  const subj = new Set([L.wantI.w, ...L.vars.map(v => v.w), ...L.vars.map(v => v.m)]);
+  const subj = new Set([L.wantI.w, L.wantI.m, ...L.vars.map(v => v.w), ...L.vars.map(v => v.m)]);
   const out = [];
   for (const s of subj) {
     if (s === i) { out.push(`<li><span>🛡️</span>Widerspricht allem, was über sie/ihn selbst erzählt wird.</li>`); continue; }
@@ -1383,6 +1384,7 @@ function applyTool(k, hit) {
   const r = useTool(S, k, arg);
   if (r.err) { toast(r.err, true); snd('hit'); return; }
   G.tool = null;
+  if (G.chronT !== S.t) { G.chronT = S.t; chron(`<div class="ch">${SLOT_IC[S.t % 3]} ${tickName(S.t)}</div>`, true); }
   if (k === 'spy') {
     const p = L.people[arg];
     const found = p.hidden.length ? p.hidden.map(t => TRAITS[t].icon + ' ' + TRAITS[t].name).join(', ') : 'nichts Besonderes – erzählt alles, wie es ist';
@@ -1532,10 +1534,11 @@ function chainHTML() {
 }
 function showEnd() {
   if (!G || !G.S.over) return;
-  mode = 'end';
+  mode = 'end'; paused = false;
+  ['pause', 'help', 'plantOv'].forEach(id => show(id, false));
   const L = G.L, S = G.S, o = S.over, T = L.people[L.ti];
   let title = '', text = '', hint = '', stars = 0;
-  const subj = L.people[L.wantI.w].short;
+  const subj = L.people[o.subj != null ? o.subj : L.wantI.w].short;
   if (o.type === 'win') {
     stars = o.stars;
     title = ['', 'Naja … durchgekommen 😅', 'Fast wortgenau! 👍', 'Volltreffer! 🎉'][stars];
@@ -1642,7 +1645,7 @@ window.addEventListener('keydown', e => {
   }
   if (k === 'm' || k === 'M') { toggleMute(); return; }
   if (mode === 'menu') { if (/^[1-9]$/.test(k)) { const b = $('levels').children[+k - 1]; if (b && !b.disabled) b.click(); } return; }
-  if (mode === 'intro') { if (k === 'Enter' || k === ' ') { e.preventDefault(); startPlay(); } else if (k === 'Escape') showMenu(); return; }
+  if (mode === 'intro') { if (e.target && e.target.id === 'iBack' && (k === 'Enter' || k === ' ')) return; if (k === 'Enter' || k === ' ') { e.preventDefault(); startPlay(); } else if (k === 'Escape') showMenu(); return; }
   if (mode === 'end') { if (k === 'r' || k === 'R') restart(); else if (k === 'Escape') showMenu(); return; }
   if (mode !== 'play') return;
   if (paused) { if (k === 'Escape' || k === 'p' || k === 'P') resumeGame(); else if (k === 'r' || k === 'R') restart(); return; }

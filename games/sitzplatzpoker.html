@@ -14,7 +14,7 @@
 :root { --bg:#0d1017; --fg:#eef1f7; --dim:#9aa3b8; --led:#ffb43a; --acc:#4fb3ff; --good:#6fdc8c; --bad:#ff6b6b; --panel:rgba(14,17,26,.93); --line:rgba(255,255,255,.13); }
 * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
 html, body { margin:0; padding:0; height:100%; overflow:hidden; background:var(--bg); color:var(--fg); font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; text-align:left; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; touch-action:manipulation; }
-canvas#c { position:fixed; inset:0; display:block; touch-action:none; }
+canvas#c { position:fixed; inset:0; margin:0; border:0; border-radius:0; max-width:none; display:block; touch-action:none; }
 .back { position:fixed; top:8px; left:10px; z-index:60; color:var(--fg); text-decoration:none; font-weight:700; font-size:14px; background:var(--panel); padding:6px 12px; border-radius:16px; border:1px solid var(--line); }
 .back:hover { background:rgba(79,179,255,.2); }
 .hidden { display:none !important; }
@@ -420,10 +420,11 @@ function setupSeated(a, from) {
   a.arche = pickArche(L.mix);
   a.exit = sampleExit(from, a.arche === 'nervous');
   if (a.arche === 'sleeper') { a.asleep = true; a.phone = false; a.buds = false; }
-  if (L.looks && Math.random() < L.lookP) {
+  if (a.look.extra === 'koffer') a.exit = nextHub(from);
+  else if (L.looks && Math.random() < L.lookP) {
     const opts = ['anzug', 'wanderer', 'koffer'];
     const ex = pick(opts); a.look.extra = ex;
-    if (ex === 'anzug') { a.look.jacket = pick(['#1f2430', '#2b3140', '#30303a']); a.look.shirt = '#f4f6fa'; a.look.pants = a.look.jacket; a.look.style = pick(['short', 'bald', 'long']); a.bag = 'floor'; a.look.bagk = 'laptop'; a.look.bagc = '#1b1b1f'; a.exit = nextHub(from); a.arche = Math.random() < 0.6 ? 'profi' : 'normal'; }
+    if (ex === 'anzug') { a.asleep = false; a.look.jacket = pick(['#1f2430', '#2b3140', '#30303a']); a.look.shirt = '#f4f6fa'; a.look.pants = a.look.jacket; a.look.style = pick(['short', 'bald', 'long']); a.bag = 'floor'; a.look.bagk = 'laptop'; a.look.bagc = '#1b1b1f'; a.exit = nextHub(from); a.arche = Math.random() < 0.6 ? 'profi' : 'normal'; }
     if (ex === 'koffer') { a.exit = nextHub(from); }
     if (ex === 'wanderer') { a.look.jacket = pick(['#c0392b', '#d35400', '#27ae60', '#2980b9']); a.look.style = 'hut'; a.exit = G.st.length + 2; a.bag = null; if (a.arche === 'profi') a.arche = 'normal'; }
   }
@@ -469,7 +470,7 @@ function planTells(a, from) {
 }
 
 function startLevel(i) {
-  curLvl = i;
+  curLvl = i; clearTimeout(announce.h);
   const L = LEVELS[i], lay = buildLayout(L.layout);
   nextId = 1;
   G = {
@@ -671,7 +672,7 @@ function update(dt) {
     }
     if (!G.annDone && G.segT >= 0.5) { G.annDone = true; announce(); }
     G.v = speedProfile(clamp(G.segT, 0, 1));
-    if (G.segT >= 1) arrive();
+    if (G.segT >= 1) { arrive(); if (G.over) return; }
   } else {
     G.pt += dt; G.v = 0;
     dwellStep();
@@ -716,7 +717,7 @@ function announce() {
   if (last) txt += ' (Hier musst du raus!)';
   SFX.gong();
   setAnn('🔊 ' + txt);
-  setTimeout(() => { if (mode === 'play') speak(txt.replace(/\(.*?\)/g, '')); }, 900);
+  announce.h = setTimeout(() => { if (mode === 'play') speak(txt.replace(/\(.*?\)/g, '')); }, 900);
 }
 function setAnn(t) { const el = $('ann'); el.textContent = t; el.classList.add('show'); clearTimeout(setAnn.h); setAnn.h = setTimeout(() => el.classList.remove('show'), 6500); }
 
@@ -763,7 +764,7 @@ function dwellStep() {
     if (a.leaveAt >= 0 && G.pt >= a.leaveAt) {
       a.leaveAt = -1;
       if (a.state === 'seated') startStand(a);
-      else if (a.state === 'stand') { a.state = 'leave'; a.goSeat = -1; a.goX = nearestDoor(a.x); }
+      else if (a.state === 'stand') { if (a.goSeat >= 0 && G.seats[a.goSeat].reservedFor === a.id) G.seats[a.goSeat].reservedFor = null; a.state = 'leave'; a.goSeat = -1; a.goX = nearestDoor(a.x); }
     }
   }
   for (const b of G.boardQ) if (!b.done && G.pt >= b.at && G.doors > 0.6) { b.done = true; spawnBoarder(b.k); }
@@ -927,7 +928,7 @@ function updPlayer(dt) {
   let tx = null;
   if (!dir && P.goSeat >= 0) {
     const s = G.seats[P.goSeat];
-    if (s.occ || (s.reservedFor && s.reservedFor !== P.id)) { if (s.occ && s.occ !== P) toast(s.occ.comp ? `Zu langsam – ${s.occ.comp.label} war schneller!` : 'Zu langsam – Platz weg!', 'bad'); P.goSeat = -1; }
+    if ((s.occ && !s.rising) || (s.reservedFor && s.reservedFor !== P.id)) { if (s.occ && s.occ !== P) toast(s.occ.comp ? `Zu langsam – ${s.occ.comp.label} war schneller!` : 'Zu langsam – Platz weg!', 'bad'); P.goSeat = -1; }
     else tx = s.x;
   } else if (!dir && P.goX != null) tx = P.goX;
   if (tx != null) { const d = tx - P.x; if (Math.abs(d) > 1.5) dir = Math.sign(d); else if (P.goX != null) P.goX = null; }
@@ -982,7 +983,7 @@ function playerSits(i) {
 // =====================================================================
 //  Tutorial
 // =====================================================================
-function tutSay(html, hold) { const h = $('hint'); h.innerHTML = html; h.classList.remove('hidden'); if (G.tut) G.tut.hold = hold || 0; }
+function tutSay(html, hold) { if (G.over) return; const h = $('hint'); h.innerHTML = html; h.classList.remove('hidden'); if (G.tut) G.tut.hold = hold || 0; }
 function tutGo(step) {
   const T = G.tut; T.step = step; T.t = 0;
   const msgs = {
@@ -1073,9 +1074,10 @@ function layout() {
   const fitW = (W - 16) / (Lw + 40);
   let availH = H - hudB - bottomRes;
   let sc;
-  if (fitW >= 0.5) { sc = Math.min(fitW, availH / WY.H); V.full = sc * (Lw + 40) <= W; }
-  else { availH -= 30; sc = Math.min(W / 470, availH / WY.H); V.full = false; }
+  if (fitW >= 0.5) sc = Math.min(fitW, availH / WY.H);
+  else { availH -= 30; sc = Math.min(W / 470, availH / WY.H); }
   sc = Math.max(0.3, sc);
+  V.full = sc * (Lw + 40) <= W;
   V.sc = sc; V.viewW = W / sc; V.mini = !V.full;
   V.top = hudB + Math.max(0, (availH - WY.H * sc) * 0.3);
   V.offX = V.full ? (W - Lw * sc) / 2 : 0;
@@ -1228,14 +1230,14 @@ function drawOutside() {
     const x0 = px - 1200, x1 = px + L + 1200;
     ctx.fillStyle = under ? '#cfd6c4' : (T.night ? '#141a2c' : 'rgba(210,214,220,.55)');
     if (under) ctx.fillRect(x0, top, x1 - x0, h);
-    if (under) { ctx.strokeStyle = 'rgba(0,0,0,.08)'; ctx.lineWidth = 1; for (let x = Math.floor(x0 / 24) * 24; x < x1; x += 24) { ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, bot); ctx.stroke(); } }
-    else { ctx.fillStyle = T.night ? '#1d2335' : '#8a8f98'; ctx.fillRect(x0, top, x1 - x0, 12); for (let x = Math.floor(x0 / 200) * 200; x < x1; x += 200) ctx.fillRect(x, top, 8, h); }
+    if (under) { ctx.strokeStyle = 'rgba(0,0,0,.08)'; ctx.lineWidth = 1; for (let x = px + Math.floor((x0 - px) / 24) * 24; x < x1; x += 24) { ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, bot); ctx.stroke(); } }
+    else { ctx.fillStyle = T.night ? '#1d2335' : '#8a8f98'; ctx.fillRect(x0, top, x1 - x0, 12); for (let x = px + Math.floor((x0 - px) / 200) * 200; x < x1; x += 200) ctx.fillRect(x, top, 8, h); }
     // Wartende
-    if (G.phase === 'travel' && G.segT > 0.5) for (let x = Math.floor(x0 / 130) * 130; x < x1; x += 130) { const hh = hash(x); ctx.fillStyle = `hsl(${hh * 360},25%,${T.night ? 18 : 35}%)`; ctx.beginPath(); ctx.arc(x + 30, bot - 46, 9, 0, TAU); ctx.fill(); fillRR(x + 20, bot - 36, 20, 36, 6, ctx.fillStyle); }
+    if (G.phase === 'travel' && G.segT > 0.5) for (let k = Math.floor((x0 - px) / 130); px + k * 130 < x1; k++) { const x = px + k * 130, hh = hash(k * 130); ctx.fillStyle = `hsl(${hh * 360},25%,${T.night ? 18 : 35}%)`; ctx.beginPath(); ctx.arc(x + 30, bot - 46, 9, 0, TAU); ctx.fill(); fillRR(x + 20, bot - 36, 20, 36, 6, ctx.fillStyle); }
     // Schilder
     ctx.font = 'bold 17px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     const name = platSt.n, tw = Math.max(110, ctx.measureText(name).width + 26);
-    for (let x = Math.floor(x0 / 520) * 520 + 160; x < x1; x += 520) {
+    for (let x = px + Math.floor((x0 - px) / 520) * 520 + 160; x < x1; x += 520) {
       fillRR(x - tw / 2, top + 20, tw, 28, 4, G.L.theme === 'ber' ? '#0b6b3a' : '#11306e');
       rr(x - tw / 2, top + 20, tw, 28, 4); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
       ctx.fillStyle = '#fff'; ctx.fillText(name, x, top + 35);
@@ -1574,7 +1576,7 @@ function updHud() {
   const L = G.L, P = G.player;
   const next = G.st[Math.min(G.cur + 1, G.st.length - 1)];
   const dt = G.phase === 'dwell' ? `${G.st[G.cur].n}${G.cur === 0 ? '' : ''} · Türen ${G.doors > 0.5 ? 'offen' : 'zu'}` : `Nächster Halt: ${next.n}${next.hub && L.hubs ? ' ⇄' : ''}`;
-  const key = dt + '|' + G.seatedN + '|' + G.karma + '|' + G.score;
+  const key = L.id + '|' + dt + '|' + G.seatedN + '|' + G.karma + '|' + G.score;
   if (key === hudCache) return; hudCache = key;
   $('dText').textContent = dt;
   $('pSeat').textContent = `💺 ${G.seatedN}/${L.goal[0]}`;
@@ -1658,12 +1660,12 @@ addEventListener('keydown', e => {
     else if (e.code === 'KeyM') $('bSnd').click();
     else if (e.code === 'Escape' || e.code === 'KeyP') pauseGame();
   } else if (mode === 'pause') {
-    if (e.code === 'Escape' || e.code === 'KeyP' || e.code === 'Enter') resumeGame();
+    if (e.code === 'Escape' || e.code === 'KeyP' || e.code === 'Enter') { e.preventDefault(); resumeGame(); }
     else if (e.code === 'KeyR') { $('pause').classList.add('hidden'); startLevel(curLvl); }
   } else if (mode === 'brief') {
-    if (e.code === 'Enter' || e.code === 'Space') startLevel(curLvl); else if (e.code === 'Escape') showMenu();
+    if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); startLevel(curLvl); } else if (e.code === 'Escape') showMenu();
   } else if (mode === 'end') {
-    if (e.code === 'Enter') { if (!$('eNext').classList.contains('hidden')) showBrief(curLvl + 1); else startLevel(curLvl); }
+    if (e.code === 'Enter') { e.preventDefault(); if (!$('eNext').classList.contains('hidden')) showBrief(curLvl + 1); else startLevel(curLvl); }
     else if (e.code === 'KeyR') startLevel(curLvl); else if (e.code === 'Escape') showMenu();
   } else if (mode === 'menu' && /^Digit[0-6]$/.test(e.code)) {
     const b = $('levels').children[+e.code[5]]; if (b && !b.disabled) b.click();

@@ -83,8 +83,9 @@ ul.tips { padding-left:18px; margin:8px 0 0; color:#e6dccb; font-size:14px; line
   #hLevel { display:none; }
   #eBar { width:44px; }
   #hud button { min-width:36px; }
-  #tools button { min-width:44px; padding:3px 4px; font-size:10px; }
-  #bGrow { min-width:60px !important; }
+  #tools { gap:3px; padding:0 4px; }
+  #tools button { min-width:40px; padding:3px 3px; font-size:10px; }
+  #bGrow { min-width:54px !important; }
   #tip { font-size:13px; }
 }
 </style>
@@ -624,9 +625,10 @@ function growStem(st, dt) {
     let found = false;
     for (let k = 1; k <= 14 && !found; k++) {
       for (const sg of (d >= 0 ? [1, -1] : [-1, 1])) {
-        const a = curA + sg * k * 0.13;
+        const nr = clamp(tip.r + sg * k * 0.13, -1.2, 1.2);
+        const a = prev.ang + nr + tip.s;
         const tx = prev.x + Math.cos(a) * nl, ty = prev.y + Math.sin(a) * nl;
-        if (!blockedPath(prev.x, prev.y, tx, ty)) { tip.r = clamp(tip.r + sg * k * 0.13, -1.2, 1.2); found = true; break; }
+        if (!blockedPath(prev.x, prev.y, tx, ty)) { tip.r = nr; found = true; break; }
       }
     }
     if (!found) { st.stall += dt; return; }
@@ -655,6 +657,7 @@ function growStem(st, dt) {
       const br = { id: P.stems.length, depth: 1, parent: { stem: st, idx: bi }, baseR: side * 0.75, nodes: [], growing: true, maxN: sp.branchLen + 2, stall: 0, cnt: 0 };
       br.nodes.push(newNode({ pin: false }));
       br.nodes.push(newNode({ len: 1, r: 0 }));
+      fk(br);
       P.stems.push(br);
     }
   }
@@ -736,6 +739,7 @@ function breakStem(st, k, why) {
   // neue Spitze
   const base = st.nodes[st.nodes.length - 1];
   st.nodes.push(newNode({ len: 1, r: clamp(angDiff(-Math.PI / 2, base.ang) * 0.5, -0.5, 0.5) }));
+  fk(st);
   st.growing = true; st.done = false;
   // abhängige Seitentriebe entfernen
   const removeKids = (s0, idx) => {
@@ -1069,6 +1073,7 @@ function loadLevel(i) {
 function startGrow() {
   if (S.mode !== 'plan') return;
   S.mode = 'grow'; S.hour = S.L.t0; S.lightDirty = true;
+  for (const it of S.items) if (it.type === 'blind' && it.auto) it.p = 0; // Vorschau zurücksetzen
   $('preview').classList.add('hidden');
   if (AC) AC.powerup();
   layout();
@@ -1101,7 +1106,7 @@ function lose(title, text) {
   $('eText').textContent = text;
   $('eStats').innerHTML = `<tr><td>Uhrzeit</td><td>${fmtHour(S.hour)}</td></tr><tr><td>Abgeknickt</td><td>${S.breaks}×</td></tr>`;
   $('eNext').classList.add('hidden');
-  setTimeout(() => showOv('end'), 700);
+  setTimeout(() => { if (S.mode === 'end') showOv('end'); }, 700);
   updateUI();
 }
 function itemsUsed() { return S.items.filter(it => it.mine).length; }
@@ -1126,7 +1131,7 @@ function finishWin() {
     `<tr><td>${s3 ? '★' : '☆'} Uhrzeit: ${fmtHour(S.win.hour)} (Ziel ≤ ${fmtHour(L.par.hour)})</td><td>${s3 ? '✔' : '✘'}</td></tr>` +
     `<tr><td>Abgeknickt</td><td>${S.breaks}×</td></tr>`;
   $('eNext').classList.toggle('hidden', S.li >= LEVELS.length - 1);
-  setTimeout(() => showOv('end'), 300);
+  setTimeout(() => { if (S.mode === 'end') showOv('end'); }, 300);
   updateUI();
 }
 function loadProg() {
@@ -1153,6 +1158,11 @@ function step(dt) {
     plantStep(dt);
     checkEnd();
   } else if (S.mode === 'plan') {
+    for (const it of S.items) {
+      if (it.type !== 'blind') continue;
+      const tgt = it.auto ? (S.hour >= it.auto ? 1 : 0) : (it.closed ? 1 : 0);
+      if (Math.abs(it.p - tgt) > 0.001) { it.p += clamp(tgt - it.p, -dt * 2.5, dt * 2.5); S.lightDirty = true; }
+    }
     if (S.lightDirty) computeLight();
     P.t += dt;
   } else if (S.mode === 'bloom') {
@@ -1555,7 +1565,7 @@ function drawCat() {
     if (alpha <= 0.01) continue;
     ctx.save(); ctx.globalAlpha = alpha;
     // Reichweite andeuten
-    if (c.state !== 'away') { ctx.strokeStyle = 'rgba(255,140,110,.22)'; ctx.setLineDash([4, 6]); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(c.x, c.y - 14, c.r, 0, TAU); ctx.stroke(); ctx.setLineDash([]); }
+    if (c.state !== 'away') { ctx.strokeStyle = 'rgba(255,140,110,.22)'; ctx.setLineDash([4, 6]); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, TAU); ctx.stroke(); ctx.setLineDash([]); }
     ctx.translate(x, y);
     const f = c.face || 1; ctx.scale(f, 1);
     const tail = Math.sin(c.anim * 2.2) * 0.4;
@@ -1904,7 +1914,7 @@ function hitTest(w) {
 }
 function canvasPos(e) { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
 function onDown(e) {
-  if (!(S.mode === 'plan' || S.mode === 'grow') || S.paused) return;
+  if (!(S.mode === 'plan' || S.mode === 'grow') || S.paused || S.drag || e.button > 0) return;
   e.preventDefault();
   try { cv.setPointerCapture(e.pointerId); } catch (er) {}
   const cp = canvasPos(e), w = toWorld(cp.x, cp.y);
@@ -1913,7 +1923,7 @@ function onDown(e) {
     if (!freeSpot(w.x, w.y, 8)) { toast('Da ist kein Platz für einen Spiegel.'); return; }
     const m = { uid: uidC++, type: 'mirror', x: w.x, y: w.y, a: -Math.PI / 4, len: 64, mine: true };
     S.items.push(m); S.inv.mirror--; S.used++; S.sel = m; setTool('hand');
-    S.drag = { kind: 'move', item: m, offx: 0, offy: 0, sx: cp.x, sy: cp.y, moved: false };
+    S.drag = { kind: 'move', item: m, offx: 0, offy: 0, sx: cp.x, sy: cp.y, moved: false, pid: e.pointerId };
     if (AC) AC.pop(1.2);
     S.lightDirty = true; updateUI();
     tutorialEvent('mirror');
@@ -1922,21 +1932,22 @@ function onDown(e) {
   if (S.tool === 'string') {
     if (S.inv.string <= 0) { toast('Keine Schnüre mehr übrig.'); return; }
     if (!freeSpot(w.x, w.y, -2)) { toast('Hier lässt sich keine Schnur festmachen.'); return; }
-    S.drag = { kind: 'newString', x1: w.x, y1: w.y, x2: w.x, y2: w.y, sx: cp.x, sy: cp.y };
+    S.drag = { kind: 'newString', x1: w.x, y1: w.y, x2: w.x, y2: w.y, sx: cp.x, sy: cp.y, pid: e.pointerId };
     return;
   }
   const h = hitTest(w);
   if (!h) { S.sel = null; updateUI(); return; }
-  if (h.part === 'cat') { shoo(h.item); return; }
+  if (h.part === 'cat') { if (S.mode === 'grow') shoo(h.item); return; }
   if (h.part === 'switch') { const l = S.items.find(x => x.uid === h.item.lampUid); if (l) { l.on = true; l.t = l.timer; S.lightDirty = true; Music.click(); toast('💡 Licht an – für ein paar Sekunden.'); } return; }
   const it = h.item;
   if (it.type === 'mirror' || it.type === 'string' || (it.type === 'lamp')) S.sel = it;
-  S.drag = { kind: h.part, item: it, offx: (it.x || 0) - w.x, offy: (it.y || 0) - w.y, sx: cp.x, sy: cp.y, wx: w.x, wy: w.y, moved: false, orig: it.type === 'string' ? [it.x1, it.y1, it.x2, it.y2] : null };
+  S.drag = { kind: h.part, item: it, offx: (it.x || 0) - w.x, offy: (it.y || 0) - w.y, sx: cp.x, sy: cp.y, wx: w.x, wy: w.y, moved: false, orig: it.type === 'string' ? [it.x1, it.y1, it.x2, it.y2] : null, pid: e.pointerId };
   updateUI();
 }
 function onMove(e) {
   const d = S.drag;
-  if (!d) return;
+  if (!d || d.pid !== e.pointerId) return;
+  if (!(S.mode === 'plan' || S.mode === 'grow') || S.paused) return;
   e.preventDefault();
   const cp = canvasPos(e), w = toWorld(cp.x, cp.y);
   if (!d.moved && hypot(cp.x - d.sx, cp.y - d.sy) > 6) d.moved = true;
@@ -1961,20 +1972,22 @@ function onMove(e) {
     if (it.att) { if (!d.warned) { d.warned = true; toast('🌿 Die Pflanze hält sich schon daran fest.'); } return; }
     if (d.kind === 'end1' || d.kind === 'end2') {
       const k = d.kind === 'end1' ? 1 : 2, o = k === 1 ? 2 : 1;
-      if (!freeSpot(w.x, w.y, -2)) return;
       let dx = w.x - it['x' + o], dy = w.y - it['y' + o]; const l = hypot(dx, dy);
+      if (l < 24) return;
       if (l > 360) { dx *= 360 / l; dy *= 360 / l; }
-      it['x' + k] = it['x' + o] + dx; it['y' + k] = it['y' + o] + dy;
+      const nx = it['x' + o] + dx, ny = it['y' + o] + dy;
+      if (!freeSpot(nx, ny, -2)) return;
+      it['x' + k] = nx; it['y' + k] = ny;
     } else {
       const ox = w.x - d.wx, oy = w.y - d.wy, [a, b, c, e2] = d.orig;
       if (freeSpot(a + ox, b + oy, -2) && freeSpot(c + ox, e2 + oy, -2)) { it.x1 = a + ox; it.y1 = b + oy; it.x2 = c + ox; it.y2 = e2 + oy; }
     }
     return;
   }
-  const nx = w.x + d.offx, ny = w.y + d.offy;
+  let nx = w.x + d.offx, ny = w.y + d.offy;
   const area = it.area;
-  if (area && !inRect(nx, ny, area)) { it.x = clamp(nx, area[0], area[0] + area[2]); it.y = clamp(ny, area[1], area[1] + area[3]); }
-  else if (freeSpot(nx, ny, it.type === 'lamp' ? 10 : 4) && !nearPlant(nx, ny, it)) { it.x = nx; it.y = ny; }
+  if (area) { nx = clamp(nx, area[0], area[0] + area[2]); ny = clamp(ny, area[1], area[1] + area[3]); }
+  if (freeSpot(nx, ny, it.type === 'lamp' ? 10 : 4) && !nearPlant(nx, ny, it)) { it.x = nx; it.y = ny; }
   if (it.base && it.baseFollow) it.base.x = clamp(it.x - 10, it.baseFollow[0], it.baseFollow[1]);
   S.lightDirty = true;
 }
@@ -1993,8 +2006,9 @@ let lastTick = 0;
 function tick() { const n = performance.now(); if (n - lastTick > 70) { lastTick = n; Music.click(); } }
 function onUp(e) {
   const d = S.drag;
-  if (!d) return;
+  if (!d || d.pid !== e.pointerId) return;
   S.drag = null;
+  if (!(S.mode === 'plan' || S.mode === 'grow') || S.paused) return;
   if (d.kind === 'newString') {
     const l = hypot(d.x2 - d.x1, d.y2 - d.y1);
     if (l >= 24 && freeSpot(d.x2, d.y2, -2)) {
@@ -2025,6 +2039,7 @@ function shoo(c) {
   if (AC) AC.jump();
 }
 function rotateSel(dir, fine) {
+  if (!(S.mode === 'plan' || S.mode === 'grow') || S.paused) return;
   const it = S.sel;
   if (!it || !S.items.includes(it) || it.norot || (it.fixed && it.type === 'mirror')) return;
   if (it.type !== 'mirror' && it.type !== 'lamp') return;
@@ -2033,6 +2048,7 @@ function rotateSel(dir, fine) {
   tutorialEvent('rotate');
 }
 function deleteSel() {
+  if (!(S.mode === 'plan' || S.mode === 'grow') || S.paused) return;
   const it = S.sel;
   if (!it || !it.mine) return;
   if (it.att) { toast('🌿 Die Pflanze hält sich daran fest – abnehmen geht nicht mehr.'); return; }
@@ -2069,6 +2085,7 @@ window.addEventListener('keydown', e => {
 //  UI
 // ---------------------------------------------------------------------
 function setTool(t) {
+  if (t !== 'hand' && !(S.L && S.L.inv[t])) return;
   S.tool = t;
   updateUI();
   if (t === 'string') tutorialEvent('stringTool');
@@ -2153,8 +2170,9 @@ $('tipNext').onclick = () => { S.tipIdx++; showTip(); };
 for (const [id, dir] of [['tRotL', -1], ['tRotR', 1]]) {
   let iv = null;
   const stop = () => { clearInterval(iv); iv = null; };
-  $(id).addEventListener('pointerdown', () => { stop(); iv = setInterval(() => rotateSel(dir, false), 110); });
+  $(id).addEventListener('pointerdown', () => { stop(); iv = setInterval(() => { if ($(id).disabled) stop(); else rotateSel(dir, false); }, 110); });
   $(id).addEventListener('pointerup', stop); $(id).addEventListener('pointerleave', stop); $(id).addEventListener('pointercancel', stop);
+  window.addEventListener('pointerup', stop); window.addEventListener('blur', stop);
 }
 function showOv(id) {
   for (const o of ['menu', 'brief', 'end', 'pause']) $(o).classList.toggle('hidden', o !== id);
