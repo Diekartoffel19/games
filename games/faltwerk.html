@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Faltwerk 3D — Origami am Schreibtisch</title>
+<meta name="description" content="Origami-Puzzle in 3D: Falte ein quadratisches Blatt entlang selbst gezogener Linien, bis es exakt der Zielform entspricht. Dreieck, Schiffchen, Becher, Haus, Fisch und Stern – mit Tal- und Bergfalten.">
+<meta name="keywords" content="Origami Spiel, Falt-Puzzle, Papier falten, 3D Browser Spiel, Three.js, Puzzle">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#2a1d14">
+<link rel="canonical" href="https://rwpxe.com/games/faltwerk.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Faltwerk 3D — Origami am Schreibtisch">
+<meta property="og:description" content="Ein Blatt, ein paar Falten, eine Zielform. Wie viele Knicke brauchst du?">
+<meta property="og:locale" content="de_DE">
+<script defer src="https://umami.rwpxe.com/script.js" data-website-id="cb5d0067-4455-44c8-a10b-fe5432756eea"></script>
+<link rel="stylesheet" href="../style.css">
+<link rel="icon" type="image/x-icon" href="../src/favicon.ico">
+<script src="../src/arcade-core.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #2a1d14; color: #fff8ee; text-align: left;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; user-select: none; -webkit-user-select: none; min-height: 0; }
+  #view { position: fixed; inset: 0; }
+  [hidden] { display: none !important; }
+  canvas { background: transparent; border: 0; border-radius: 0; margin: 0; max-width: none; }
+  #view canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  #overlay { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
+  .back-btn { position: fixed; top: calc(10px + env(safe-area-inset-top)); left: calc(10px + env(safe-area-inset-left)); z-index: 50;
+    color: #fff1dc; text-decoration: none; font-weight: 700; font-size: .9rem; background: rgba(40,26,16,.84);
+    border: 1px solid rgba(255,200,140,.4); padding: 0 16px; min-height: 44px; display: inline-flex; align-items: center; border-radius: 999px; }
+  .back-btn:hover { background: #7a4a24; }
+  .top-actions { position: fixed; top: calc(10px + env(safe-area-inset-top)); right: calc(10px + env(safe-area-inset-right)); z-index: 50; display: flex; gap: 8px; }
+  .action-btn { background: rgba(40,26,16,.84); border: 1px solid rgba(255,255,255,.2); color: #fff8ee; min-height: 44px; min-width: 44px;
+    border-radius: 999px; cursor: pointer; font-size: .95rem; font-weight: 700; }
+  #hud { position: fixed; top: calc(62px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 20;
+    display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; width: min(560px, calc(100vw - 20px)); }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+  .pill { background: rgba(40,26,16,.8); border: 1px solid rgba(255,255,255,.14); border-radius: 999px; padding: 4px 12px; font-size: .85rem; font-weight: 800; white-space: nowrap; }
+  .pill.warn { color: #ffb08a; border-color: rgba(255,140,100,.5); }
+  #matchBar { width: min(320px, 80vw); height: 12px; border-radius: 999px; background: rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.2); overflow: hidden; position: relative; }
+  #matchFill { height: 100%; width: 0; background: linear-gradient(90deg, #d9822b, #f5c542); transition: width .35s; }
+  #matchMark { position: absolute; top: -2px; bottom: -2px; width: 2px; background: #fff; opacity: .85; }
+  #targetBox { position: fixed; z-index: 20; right: calc(10px + env(safe-area-inset-right)); bottom: calc(84px + env(safe-area-inset-bottom));
+    background: rgba(40,26,16,.84); border: 1px solid rgba(255,200,140,.35); border-radius: 14px; padding: 6px 6px 4px; pointer-events: none; text-align: center; }
+  #targetBox canvas { display: block; width: 104px; height: 104px; }
+  #targetBox small { display: block; font-size: .7rem; font-weight: 700; opacity: .8; margin-top: 2px; }
+  #toolbar { position: fixed; z-index: 30; left: 50%; transform: translateX(-50%); bottom: calc(12px + env(safe-area-inset-bottom));
+    display: flex; gap: 8px; justify-content: center; flex-wrap: nowrap; }
+  .tool { min-height: 52px; min-width: 64px; padding: 0 12px; border-radius: 14px; border: 1px solid rgba(255,255,255,.22); background: rgba(40,26,16,.88);
+    color: #fff8ee; font-weight: 800; font-size: .85rem; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; }
+  .tool b { font-size: 1.2rem; }
+  .tool:disabled { opacity: .4; cursor: default; }
+  .tool.on { background: #7a4a24; border-color: #f5c542; }
+  .tool.glow { box-shadow: 0 0 0 3px #f5c542; }
+  #tip { position: fixed; z-index: 20; left: 50%; transform: translateX(-50%); bottom: calc(76px + env(safe-area-inset-bottom)); pointer-events: none;
+    width: max-content; max-width: min(560px, calc(100vw - 150px)); font-size: .85rem; line-height: 1.35; background: rgba(40,26,16,.86); padding: 7px 14px; border-radius: 14px; text-align: center;
+    border: 1px solid rgba(255,255,255,.12); }
+  #toast { position: fixed; z-index: 40; top: 40%; left: 50%; transform: translate(-50%, -50%); pointer-events: none; font-size: 1.5rem; font-weight: 900;
+    text-shadow: 0 3px 12px #000; opacity: 0; transition: opacity .3s; text-align: center; color: #ffe6a8; width: 90vw; }
+  .modal { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; background: rgba(20,12,6,.7); padding: 14px; }
+  .modal[hidden] { display: none; }
+  .modal.low { align-items: flex-end; background: rgba(20,12,6,.25); padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
+  .panel { background: #3a2718; border: 1px solid rgba(255,200,140,.35); border-radius: 18px; padding: 20px; width: min(470px, 100%); max-height: 92vh; overflow-y: auto; text-align: center;
+    box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+  .panel h1 { margin: 0 0 6px; font-size: 1.6rem; color: #fff1dc; }
+  .panel p { margin: 6px 0; opacity: .9; line-height: 1.45; }
+  .panel ul { text-align: left; padding-left: 20px; line-height: 1.45; margin: 8px 0; }
+  .panel li { margin: 4px 0; }
+  .stars { font-size: 2rem; letter-spacing: 4px; color: #f5c542; margin: 6px 0; }
+  .lvl-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0; }
+  .lvl-btn { min-height: 58px; border-radius: 12px; border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.07); color: #fff8ee; font-weight: 800; cursor: pointer; font-size: .8rem; padding: 4px; }
+  .lvl-btn small { display: block; color: #f5c542; font-size: .8rem; letter-spacing: 1px; }
+  .lvl-btn:disabled { opacity: .35; cursor: default; }
+  .lvl-btn:not(:disabled):hover { background: rgba(245,197,66,.2); }
+  .btns { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 12px; }
+  .primary, .secondary { min-height: 46px; padding: 0 20px; border-radius: 999px; font-weight: 800; font-size: 1rem; cursor: pointer; border: none; }
+  .primary { background: #d9822b; color: #fff; } .primary:hover { background: #ec9640; }
+  .secondary { background: rgba(255,255,255,.1); color: #fff8ee; border: 1px solid rgba(255,255,255,.25); }
+  @media (max-width: 520px) {
+    .tool { min-width: 58px; padding: 0 8px; font-size: .75rem; }
+    #targetBox { bottom: auto; top: calc(150px + env(safe-area-inset-top)); right: calc(8px + env(safe-area-inset-right)); padding: 4px 4px 2px; }
+    #targetBox canvas { width: 78px; height: 78px; }
+    #tip { max-width: calc(100vw - 20px); bottom: calc(72px + env(safe-area-inset-bottom)); font-size: .8rem; }
+    .back-btn { padding: 0 12px; font-size: .85rem; }
+  }
+</style>
+</head>
+<body>
+<a href="../index.html" class="back-btn">← Spielhalle</a>
+<div class="top-actions">
+  <button class="action-btn" id="menuBtn" title="Levelauswahl">☰</button>
+  <button class="action-btn" id="pauseBtn" title="Pause (P)">⏸</button>
+  <button class="action-btn" id="soundBtn" title="Sound an/aus">🔊</button>
+</div>
+<div id="view"></div>
+<canvas id="overlay"></canvas>
+<div id="hud" hidden>
+  <div class="row">
+    <div class="pill" id="hLevel">1 · Dreieck</div>
+    <div class="pill" id="hFolds">Falten 0/3</div>
+    <div class="pill" id="hMatch">Deckung 0 %</div>
+  </div>
+  <div id="matchBar"><div id="matchFill"></div><div id="matchMark"></div></div>
+</div>
+<div id="targetBox" hidden><canvas id="targetCv" width="208" height="208"></canvas><small id="targetLbl">Ziel</small></div>
+<div id="tip" hidden></div>
+<div id="toolbar" hidden>
+  <button class="tool" id="undoBtn" title="Rückgängig (Z)"><b>↶</b>Zurück</button>
+  <button class="tool" id="resetBtn" title="Neues Blatt (R)"><b>⟲</b>Neu</button>
+  <button class="tool" id="hintBtn" title="Tipp (H)"><b>💡</b>Tipp</button>
+  <button class="tool" id="modeBtn" title="Tal-/Bergfalte (M)"><b>⌄</b>Talfalte</button>
+</div>
+<div id="toast"></div>
+
+<div class="modal" id="modal">
+  <div class="panel">
+    <h1 id="mTitle">📄 Faltwerk 3D</h1>
+    <div id="mBody"></div>
+    <div class="lvl-grid" id="mLevels" hidden></div>
+    <div class="btns" id="mBtns"></div>
+  </div>
+</div>
+
+<script>
+(() => {
+'use strict';
+const AC = window.ArcadeCore || null;
+const snd = (n, ...a) => { try { if (AC && AC[n]) AC[n](...a); } catch (e) {} };
+const tone = (f, d, t, g) => snd('playTone', f, d, t, g);
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const SCORE_KEY = 'faltwerk';
+const SAVE_KEY = 'faltwerk_progress';
+
+// ===================== Geometrie: flache Facetten =====================
+// Jede Facette: konvexes Polygon (Tischkoordinaten, CCW), uv (Papierkoordinaten 0..1), flip (Rückseite oben?), layer (Stapelreihenfolge)
+const EPS = 1e-7;
+const S2 = Math.SQRT2;
+function polyArea(p) { let a = 0; for (let i = 0; i < p.length; i++) { const q = p[i], r = p[(i + 1) % p.length]; a += q[0] * r[1] - r[0] * q[1]; } return a / 2; }
+function sideOf(a, d, p) { return d[0] * (p[1] - a[1]) - d[1] * (p[0] - a[0]); }
+function clipPoly(pts, uv, a, d, keepLeft) {
+  const outP = [], outU = [], n = pts.length, dl = Math.hypot(d[0], d[1]);
+  const s = pts.map(p => sideOf(a, d, p) / dl * (keepLeft ? 1 : -1));
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n, si = s[i], sj = s[j];
+    if (si >= -EPS) { outP.push(pts[i]); outU.push(uv[i]); }
+    if ((si > EPS && sj < -EPS) || (si < -EPS && sj > EPS)) {
+      const t = si / (si - sj);
+      outP.push([pts[i][0] + t * (pts[j][0] - pts[i][0]), pts[i][1] + t * (pts[j][1] - pts[i][1])]);
+      outU.push([uv[i][0] + t * (uv[j][0] - uv[i][0]), uv[i][1] + t * (uv[j][1] - uv[i][1])]);
+    }
+  }
+  return outP.length >= 3 && Math.abs(polyArea(outP)) > 1e-5 ? { pts: outP, uv: outU } : null;
+}
+function reflectPt(a, d, p) {
+  const l2 = d[0] * d[0] + d[1] * d[1], vx = p[0] - a[0], vy = p[1] - a[1];
+  const t = (vx * d[0] + vy * d[1]) / l2, px = a[0] + t * d[0], py = a[1] + t * d[1];
+  return [2 * px - p[0], 2 * py - p[1]];
+}
+function makeSheet(kind) {
+  const sq = kind === 'diamond' ? [[0, -S2], [S2, 0], [0, S2], [-S2, 0]] : [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+  return [{ pts: sq, uv: [[0, 0], [1, 0], [1, 1], [0, 1]], flip: false, layer: 0 }];
+}
+function cloneFacets(F) { return F.map(f => ({ pts: f.pts.map(p => p.slice()), uv: f.uv.map(p => p.slice()), flip: f.flip, layer: f.layer })); }
+// side: +1 = links von a->b klappt um, -1 = rechts
+function splitFacets(F, a, b, side) {
+  const d = [b[0] - a[0], b[1] - a[1]];
+  if (Math.hypot(d[0], d[1]) < 1e-4) return null;
+  const stay = [], move = [];
+  for (const f of F) {
+    const L = clipPoly(f.pts, f.uv, a, d, true), R = clipPoly(f.pts, f.uv, a, d, false);
+    const mv = side > 0 ? L : R, st = side > 0 ? R : L;
+    if (mv) move.push({ pts: mv.pts, uv: mv.uv, flip: f.flip, layer: f.layer });
+    if (st) stay.push({ pts: st.pts, uv: st.uv, flip: f.flip, layer: f.layer });
+  }
+  if (!move.length || !stay.length) return null;
+  return { stay, move, d };
+}
+// Talfalte: bewegter Stapel kommt umgedreht obendrauf. Bergfalte: umgedreht darunter.
+function foldFacets(F, a, b, side, mountain) {
+  const sp = splitFacets(F, a, b, side);
+  if (!sp) return null;
+  let M = -Infinity, m = Infinity;
+  for (const f of F) { M = Math.max(M, f.layer); m = Math.min(m, f.layer); }
+  const moved = sp.move.map(f => ({
+    pts: f.pts.map(p => reflectPt(a, sp.d, p)).reverse(), uv: f.uv.slice().reverse(), flip: !f.flip,
+    layer: mountain ? m - 1 - (f.layer - m) : M + 1 + (M - f.layer)
+  }));
+  const out = sp.stay.concat(moved);
+  const ls = [...new Set(out.map(f => f.layer))].sort((x, y) => x - y);
+  const rank = new Map(ls.map((l, i) => [l, i]));
+  out.forEach(f => { f.layer = rank.get(f.layer); });
+  return out;
+}
+function inConvex(p, pts) {
+  for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; if ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) < -1e-9) return false; }
+  return true;
+}
+function bboxOf(pts) { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const p of pts) { if (p[0] < x0) x0 = p[0]; if (p[0] > x1) x1 = p[0]; if (p[1] < y0) y0 = p[1]; if (p[1] > y1) y1 = p[1]; } return [x0, y0, x1, y1]; }
+// Oberste sichtbare Seite: 0 leer, 1 Vorderseite (Farbe), 2 Rückseite (weiß)
+function prepFacets(F) { return F.slice().sort((x, y) => y.layer - x.layer).map(f => ({ pts: f.pts, bb: bboxOf(f.pts), c: f.flip ? 2 : 1 })); }
+function topAt(P, x, y) { for (const f of P) { const b = f.bb; if (x < b[0] - 1e-9 || x > b[2] + 1e-9 || y < b[1] - 1e-9 || y > b[3] + 1e-9) continue; if (inConvex([x, y], f.pts)) return f.c; } return 0; }
+function centroidOf(F) {
+  const P = prepFacets(F); let sx = 0, sy = 0, n = 0; const N = 160, R = 3.2;
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = -R + (i + 0.5) * 2 * R / N, y = -R + (j + 0.5) * 2 * R / N; if (topAt(P, x, y)) { sx += x; sy += y; n++; } }
+  return n ? [sx / n, sy / n] : [0, 0];
+}
+// Raster 128×128 um den Schwerpunkt; 8 Symmetrien (Drehen/Spiegeln) des Ziels werden akzeptiert
+const GN = 128, GR = 2.2;
+const SYMS = [[1, 0, 0, 1], [0, -1, 1, 0], [-1, 0, 0, -1], [0, 1, -1, 0], [-1, 0, 0, 1], [1, 0, 0, -1], [0, 1, 1, 0], [0, -1, -1, 0]];
+function rasterize(F, sym, c) {
+  const P = prepFacets(F); c = c || centroidOf(F); const s = SYMS[sym || 0];
+  const g = new Uint8Array(GN * GN);
+  for (let j = 0; j < GN; j++) for (let i = 0; i < GN; i++) {
+    const ox = -GR + (i + 0.5) * 2 * GR / GN, oy = -GR + (j + 0.5) * 2 * GR / GN;
+    g[j * GN + i] = topAt(P, c[0] + s[0] * ox + s[1] * oy, c[1] + s[2] * ox + s[3] * oy);
+  }
+  return g;
+}
+function compareGrids(g, t, colour) {
+  let inter = 0, uni = 0;
+  for (let k = 0; k < g.length; k++) { const a = g[k], b = t[k]; if (a || b) uni++; if (a && b && (!colour || a === b)) inter++; }
+  return uni ? inter / uni : 0;
+}
+function overlaps(A, B) { // konvexe Polygone, echte Flächenüberlappung (SAT)
+  for (const P of [A, B]) for (let i = 0; i < P.length; i++) {
+    const p = P[i], q = P[(i + 1) % P.length], nx = q[1] - p[1], ny = p[0] - q[0], l = Math.hypot(nx, ny) || 1;
+    let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
+    for (const v of A) { const d = (v[0] * nx + v[1] * ny) / l; if (d < a0) a0 = d; if (d > a1) a1 = d; }
+    for (const v of B) { const d = (v[0] * nx + v[1] * ny) / l; if (d < b0) b0 = d; if (d > b1) b1 = d; }
+    if (a1 <= b0 + 1e-4 || b1 <= a0 + 1e-4) return false;
+  }
+  return true;
+}
+// Stapelhöhe je Facette (nur echte Überlappungen zählen)
+function stackHeights(F) {
+  const order = F.map((f, i) => i).sort((i, j) => F[i].layer - F[j].layer), h = new Array(F.length).fill(0);
+  for (let k = 0; k < order.length; k++) {
+    const i = order[k]; let m = 0;
+    for (let q = 0; q < k; q++) { const j = order[q]; if (F[j].layer < F[i].layer && h[j] + 1 > m && overlaps(F[i].pts, F[j].pts)) m = h[j] + 1; }
+    h[i] = m;
+  }
+  return h;
+}
+// uv -> Tischkoordinaten (affine Abbildung einer Facette)
+function uvMap(f) {
+  let best = null, bd = 0; const n = f.pts.length;
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) for (let k = j + 1; k < n; k++) {
+    const u = f.uv, d = (u[j][0] - u[i][0]) * (u[k][1] - u[i][1]) - (u[k][0] - u[i][0]) * (u[j][1] - u[i][1]);
+    if (Math.abs(d) > bd) { bd = Math.abs(d); best = [i, j, k, d]; }
+  }
+  if (!best || bd < 1e-9) return null;
+  const [i, j, k, d] = best, u = f.uv, p = f.pts;
+  const du1 = [u[j][0] - u[i][0], u[j][1] - u[i][1]], du2 = [u[k][0] - u[i][0], u[k][1] - u[i][1]];
+  const dp1 = [p[j][0] - p[i][0], p[j][1] - p[i][1]], dp2 = [p[k][0] - p[i][0], p[k][1] - p[i][1]];
+  return uv => { const ru = uv[0] - u[i][0], rv = uv[1] - u[i][1];
+    const s = (ru * du2[1] - rv * du2[0]) / d, t = (du1[0] * rv - du1[1] * ru) / d;
+    return [p[i][0] + s * dp1[0] + t * dp2[0], p[i][1] + s * dp1[1] + t * dp2[1]]; };
+}
+// Fangpunkte: Ecken, Kantenmitten, Kreuzungen (sind Facettenecken) und Rasterpunkte (Viertel) des Papiers
+function snapPoints(F) {
+  const m = new Map();
+  const add = (p, kind) => { const k = p[0].toFixed(3) + ',' + p[1].toFixed(3); const o = m.get(k); if (!o) m.set(k, { p, kind }); else if (kind < o.kind) o.kind = kind; };
+  for (const f of F) {
+    for (let i = 0; i < f.pts.length; i++) { const a = f.pts[i], b = f.pts[(i + 1) % f.pts.length]; add(a, 0); add([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], 1); }
+    const map = uvMap(f); if (!map) continue;
+    for (let gi = 0; gi <= 4; gi++) for (let gj = 0; gj <= 4; gj++) { const uv = [gi / 4, gj / 4];
+      if (inConvexLoose(uv, f.uv)) add(map(uv), 2); }
+  }
+  return [...m.values()];
+}
+function inConvexLoose(p, pts) {
+  const sgn = polyArea(pts) >= 0 ? 1 : -1;
+  for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; if (sgn * ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) < -1e-6) return false; }
+  return true;
+}
+// Umriss der Vereinigung: Kantenstücke, deren Außenseite frei ist
+function unionOutline(F) {
+  const P = prepFacets(F), segs = [];
+  for (const f of F) for (let i = 0; i < f.pts.length; i++) {
+    const a = f.pts[i], b = f.pts[(i + 1) % f.pts.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1e-6) continue;
+    const nx = (b[1] - a[1]) / L, ny = -(b[0] - a[0]) / L, n = Math.max(2, Math.ceil(L / 0.04));
+    for (let k = 0; k < n; k++) {
+      const t0 = k / n, t1 = (k + 1) / n, tm = (t0 + t1) / 2;
+      const mx = a[0] + (b[0] - a[0]) * tm + nx * 0.012, my = a[1] + (b[1] - a[1]) * tm + ny * 0.012;
+      if (!topAt(P, mx, my)) segs.push([[a[0] + (b[0] - a[0]) * t0, a[1] + (b[1] - a[1]) * t0], [a[0] + (b[0] - a[0]) * t1, a[1] + (b[1] - a[1]) * t1]]);
+    }
+  }
+  return segs;
+}
+// ===================== Level =====================
+const deg = (a, d, len) => [a[0] + Math.cos(d * Math.PI / 180) * len, a[1] + Math.sin(d * Math.PI / 180) * len];
+const s2 = S2;
+const LEVELS = [
+  { name: 'Dreieck', start: 'square', col: '#d9483b', colour: false,
+    intro: 'Zieh eine Linie von Ecke zu Ecke – dann tippe auf die Hälfte, die umklappen soll.',
+    ref: [{ a: [-1, -1], b: [1, 1], m: [-1, 1] }] },
+  { name: 'Halstuch', start: 'square', col: '#2f7fc1', colour: false,
+    intro: 'Aus dem Dreieck wird ein kleines Halstuch. Kantenmitten rasten auch ein.',
+    ref: [{ a: [-1, -1], b: [1, 1], m: [-1, 1] }, { a: [0, 0], b: [1, -1], m: [1, 1] }] },
+  { name: 'Schiffchen-Grundform', start: 'square', col: '#3a9d5d', colour: false,
+    intro: 'Halbieren, dann die Ecken an der Faltkante schräg einschlagen. Linien rasten in 22,5°-Schritten ein.',
+    ref: [{ a: [-1, 0], b: [1, 0], m: [0, -1] }, { a: [-1, 0.5], b: deg([-1, 0.5], -45, 1.1), m: [-1, 0] }, { a: [1, 0.5], b: deg([1, 0.5], 225, 1.1), m: [1, 0] }] },
+  { name: 'Drachen', start: 'diamond', col: '#e08a1e', colour: true,
+    intro: 'Jetzt zählt auch die Farbe! Leg die unteren Kanten an die Mittellinie – schräg von der unteren Spitze aus.',
+    ref: [{ a: [0, -s2], b: deg([0, -s2], 112.5, 1.65), m: [-s2, 0] }, { a: [0, -s2], b: deg([0, -s2], 67.5, 1.65), m: [s2, 0] }] },
+  { name: 'Haus', start: 'square', col: '#c2452d', colour: true, mt: true,
+    intro: 'Weißes Dach, rote Wände – und unten muss ein Streifen weg, ohne dass man ihn sieht. Neu: die Bergfalte (M)!',
+    ref: [{ a: [-1, 0], b: [0, 1], m: [-1, 1] }, { a: [0, 1], b: [1, 0], m: [1, 1] }, { a: [-1, -0.5], b: [1, -0.5], m: [0, -1], mt: true }] },
+  { name: 'Becher', start: 'diamond', col: '#7b4cc2', colour: false, mt: true,
+    intro: 'Der Grundschul-Klassiker: Dreieck, Seiten einschlagen, Spitze kappen. Nur dicht hält er hier nicht.',
+    ref: [{ a: [-s2, 0], b: [s2, 0], m: [0, s2] }, { a: [-s2 / 2, -s2 / 2], b: [-s2 / 2, 0.5], m: [-s2, 0] }, { a: [s2 / 2, -s2 / 2], b: [s2 / 2, 0.5], m: [s2, 0] }, { a: [-s2 / 4, -3 * s2 / 4], b: [s2 / 4, -3 * s2 / 4], m: [0, -s2] }] },
+  { name: 'Windrad', start: 'square', col: '#1f9aa3', colour: true, mt: true,
+    intro: 'Alle vier Ecken zur Mitte – aber nur zwei davon sollen weiß zu sehen sein.',
+    ref: [{ a: [-1, 0], b: [0, 1], m: [-1, 1] }, { a: [0, 1], b: [1, 0], m: [1, 1], mt: true }, { a: [1, 0], b: [0, -1], m: [1, -1] }, { a: [0, -1], b: [-1, 0], m: [-1, -1], mt: true }] },
+  { name: 'Fisch-Grundform', start: 'diamond', col: '#d4567f', colour: true, mt: true,
+    intro: 'Unten ein Drachen, oben ein Drachen – aber der Kopf bleibt bunt.',
+    ref: [{ a: [0, -s2], b: deg([0, -s2], 112.5, 1.65), m: [-s2, 0] }, { a: [0, -s2], b: deg([0, -s2], 67.5, 1.65), m: [s2, 0] }, { a: [0, s2], b: deg([0, s2], 247.5, 1.65), m: [-s2, 0], mt: true }, { a: [0, s2], b: deg([0, s2], 292.5, 1.65), m: [s2, 0], mt: true }] },
+  { name: 'Stern', start: 'square', col: '#2b5fb8', colour: true, mt: true,
+    intro: 'Vier schiefe Ecken, ein Wirbelstern. Die Rasterpunkte auf dem Papier helfen.',
+    ref: [{ a: [-1, 0.5], b: [0, 1], m: [-1, 1] }, { a: [0.5, 1], b: [1, 0], m: [1, 1] }, { a: [1, -0.5], b: [0, -1], m: [1, -1] }, { a: [-0.5, -1], b: [-1, 0], m: [-1, -1] }] },
+];
+const THRESH = 0.95;
+const foldSide = f => { const d = [f.b[0] - f.a[0], f.b[1] - f.a[1]]; return Math.sign(sideOf(f.a, d, f.m)); };
+function runRef(L, n) { let F = makeSheet(L.start); for (let i = 0; i < n; i++) { const f = L.ref[i]; F = foldFacets(F, f.a, f.b, foldSide(f), !!f.mt); } return F; }
+
+// ===================== Fortschritt =====================
+let save = { stars: {} };
+try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && typeof s === 'object' && s.stars && typeof s.stars === 'object') save.stars = s.stars; } catch (e) {}
+const starsOf = i => clamp(Math.floor(+save.stars[i]) || 0, 0, 3);
+const totalStars = () => LEVELS.reduce((a, l, i) => a + starsOf(i), 0);
+const unlocked = i => i === 0 || starsOf(i - 1) > 0 || starsOf(i) > 0;
+function writeSave() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} if (AC) AC.saveScore(SCORE_KEY, totalStars()); }
+
+// ===================== Renderer & Schreibtisch =====================
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputEncoding = THREE.sRGBEncoding;
+$('view').appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x2a1d14);
+scene.fog = new THREE.Fog(0x2a1d14, 14, 30);
+const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.1, 80);
+scene.add(new THREE.HemisphereLight(0xfff1dd, 0x5a3a22, 0.55));
+const sun = new THREE.DirectionalLight(0xffe7c4, 0.75);
+sun.position.set(-3.5, 7, 3); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.camera.left = sun.shadow.camera.bottom = -5; sun.shadow.camera.right = sun.shadow.camera.top = 5; sun.shadow.bias = -0.0005;
+scene.add(sun);
+const lampLight = new THREE.PointLight(0xffc77a, 0.55, 9, 1.6); lampLight.position.set(-3.1, 2.6, -2.2); scene.add(lampLight);
+const W = (x, y, h) => new THREE.Vector3(x, h || 0, -y); // Tisch (x,y) -> Welt
+
+function canvasTex(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; return t; }
+// Holztisch
+const woodTex = canvasTex(1024, 1024, (g, w, h) => {
+  const planks = 6;
+  for (let i = 0; i < planks; i++) {
+    const y0 = i * h / planks, base = [150 + (i % 3) * 8, 96 + (i % 2) * 6, 58];
+    g.fillStyle = `rgb(${base[0]},${base[1]},${base[2]})`; g.fillRect(0, y0, w, h / planks);
+    for (let k = 0; k < 60; k++) { g.strokeStyle = `rgba(${70 + Math.random() * 30},${40 + Math.random() * 20},20,${0.06 + Math.random() * 0.1})`; g.lineWidth = 1 + Math.random() * 2;
+      const yy = y0 + Math.random() * h / planks; g.beginPath(); g.moveTo(0, yy); for (let x = 0; x <= w; x += 64) g.lineTo(x, yy + Math.sin(x * 0.01 + k) * 3); g.stroke(); }
+    g.fillStyle = 'rgba(40,22,10,.55)'; g.fillRect(0, y0, w, 3);
+  }
+});
+woodTex.wrapS = woodTex.wrapT = THREE.RepeatWrapping; woodTex.repeat.set(2, 2);
+const table = new THREE.Mesh(new THREE.BoxGeometry(16, 0.4, 11), new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.75 }));
+table.position.y = -0.2 - 0.02; table.receiveShadow = true; scene.add(table);
+// Schneidematte
+const matTex = canvasTex(512, 512, (g, w, h) => {
+  g.fillStyle = '#2f5d4a'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i <= 32; i++) { const p = i * w / 32; g.strokeStyle = i % 4 === 0 ? 'rgba(230,240,220,.45)' : 'rgba(230,240,220,.16)'; g.lineWidth = i % 4 === 0 ? 2 : 1;
+    g.beginPath(); g.moveTo(p, 0); g.lineTo(p, h); g.stroke(); g.beginPath(); g.moveTo(0, p); g.lineTo(w, p); g.stroke(); }
+});
+const mat = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.03, 6.4), new THREE.MeshStandardMaterial({ map: matTex, roughness: 0.9 }));
+mat.position.y = -0.015 - 0.003; mat.receiveShadow = true; scene.add(mat);
+// Deko: Lampe, Becher mit Stiften, Papierstapel, Pflanze
+const lin = c => new THREE.Color(c).convertSRGBToLinear();
+const flat = (c, extra) => new THREE.MeshStandardMaterial(Object.assign({ color: lin(c), flatShading: true, roughness: 0.7 }, extra || {}));
+function addMesh(geo, m, x, y, z, parent) { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; (parent || scene).add(o); return o; }
+{ const lamp = new THREE.Group(); lamp.position.set(-4.3, 0, -3.2); lamp.rotation.y = 0.7; scene.add(lamp);
+  const metal = flat(0x2f6b5a, { metalness: 0.3 });
+  addMesh(new THREE.CylinderGeometry(0.55, 0.65, 0.12, 10), metal, 0, 0.06, 0, lamp);
+  const arm1 = addMesh(new THREE.BoxGeometry(0.1, 1.9, 0.1), metal, 0.25, 0.95, 0, lamp); arm1.rotation.z = -0.28;
+  const arm2 = addMesh(new THREE.BoxGeometry(1.8, 0.1, 0.1), metal, 1.15, 1.85, 0, lamp); arm2.rotation.z = -0.35;
+  const shade = addMesh(new THREE.ConeGeometry(0.42, 0.6, 10, 1, true), flat(0x2f6b5a, { side: THREE.DoubleSide }), 2.0, 1.45, 0, lamp); shade.rotation.z = 0.5;
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), new THREE.MeshBasicMaterial({ color: 0xfff0c0 })); bulb.position.set(1.95, 1.3, 0); lamp.add(bulb); }
+{ const mug = new THREE.Group(); mug.position.set(3.9, 0, -2.6); scene.add(mug);
+  addMesh(new THREE.CylinderGeometry(0.42, 0.38, 0.95, 12, 1, true), flat(0xd9c7a8, { side: THREE.DoubleSide }), 0, 0.475, 0, mug);
+  addMesh(new THREE.CylinderGeometry(0.38, 0.38, 0.04, 12), flat(0xb9a688), 0, 0.03, 0, mug);
+  const handle = addMesh(new THREE.TorusGeometry(0.22, 0.06, 6, 10, Math.PI), flat(0xd9c7a8), 0.44, 0.5, 0, mug); handle.rotation.z = -Math.PI / 2;
+  [[0xd9483b, 0.12, 0.08, 0.2], [0x2f7fc1, -0.12, 0.1, -0.15], [0xf5c542, 0.02, -0.15, 0.05], [0x3a9d5d, -0.05, 0.02, 0.3]].forEach(([c, x, z, r]) => {
+    const p = addMesh(new THREE.CylinderGeometry(0.05, 0.05, 1.5, 6), flat(c), x, 1.0, z, mug); p.rotation.z = r; p.rotation.x = r * 0.6;
+    const tip = addMesh(new THREE.ConeGeometry(0.05, 0.14, 6), flat(0xe8d2a8), 0, 0.82, 0, p); });
+}
+{ const cols = [0xf2ead8, 0xd9483b, 0xf5c542, 0x2f7fc1, 0x3a9d5d, 0xd4567f, 0x7b4cc2];
+  cols.forEach((c, i) => { const s = addMesh(new THREE.BoxGeometry(1.5, 0.018, 1.5), flat(c), 4.2 + Math.sin(i) * 0.06, 0.009 + i * 0.019, 1.6 + Math.cos(i * 1.7) * 0.06); s.rotation.y = 0.25 + i * 0.09; }); }
+{ const pot = new THREE.Group(); pot.position.set(-4.2, 0, 1.9); scene.add(pot);
+  addMesh(new THREE.CylinderGeometry(0.42, 0.32, 0.6, 8), flat(0xb5643a), 0, 0.3, 0, pot);
+  addMesh(new THREE.CylinderGeometry(0.38, 0.38, 0.04, 8), flat(0x4a3020), 0, 0.58, 0, pot);
+  for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2; const leaf = addMesh(new THREE.ConeGeometry(0.12, 0.9, 4), flat(i % 2 ? 0x3f8a4a : 0x58a85a), Math.cos(a) * 0.15, 0.95, Math.sin(a) * 0.15, pot);
+    leaf.rotation.z = Math.cos(a) * -0.5; leaf.rotation.x = Math.sin(a) * 0.5; } }
+// Bleistift und Lineal neben der Matte
+{ const ruler = addMesh(new THREE.BoxGeometry(0.4, 0.03, 4.2), flat(0xe8d9b5), 3.6, 0.015, 0.3); ruler.rotation.y = 0.05;
+  const pen = addMesh(new THREE.CylinderGeometry(0.05, 0.05, 1.8, 6), flat(0xf5c542), -3.6, 0.05, 0.8); pen.rotation.z = Math.PI / 2; pen.rotation.y = 0.4; }
+
+// ===================== Papier-Darstellung =====================
+const LAYER_H = 0.009, PAPER_Y = 0.004, THICK = 0.003;
+const paperTex = canvasTex(512, 512, (g, w, h) => {
+  g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(${Math.random() < .5 ? '120,100,80' : '255,255,255'},${0.03 + Math.random() * 0.05})`; g.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 3, 1); }
+  g.strokeStyle = 'rgba(80,60,40,.13)'; g.lineWidth = 2;
+  for (let i = 1; i < 4; i++) { const p = i * w / 4; g.beginPath(); g.moveTo(p, 0); g.lineTo(p, h); g.moveTo(0, p); g.lineTo(w, p); g.stroke(); }
+});
+const BACK_COL = '#f3ead6';
+const matFront = new THREE.MeshStandardMaterial({ map: paperTex, color: 0xd9483b, roughness: 0.88 });
+const matBack = new THREE.MeshStandardMaterial({ map: paperTex, color: lin(BACK_COL), roughness: 0.92 });
+const creaseMat = new THREE.LineBasicMaterial({ color: 0x3a2414, transparent: true, opacity: 0.32 });
+const paperGroup = new THREE.Group(); scene.add(paperGroup);
+
+function facetObject(f, y, offset) { // offset: Welt-Vektor, der abgezogen wird (für Drehgruppe)
+  const n = f.pts.length, ox = offset ? offset.x : 0, oy = offset ? offset.y : 0, oz = offset ? offset.z : 0;
+  const pos = [], uv = [], idx = [];
+  for (let i = 0; i < n; i++) { pos.push(f.pts[i][0] - ox, y - oy, -f.pts[i][1] - oz); uv.push(f.uv[i][0], f.uv[i][1]); }
+  for (let i = 1; i < n - 1; i++) idx.push(0, i, i + 1);
+  const top = new THREE.BufferGeometry(); top.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); top.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); top.setIndex(idx); top.computeVertexNormals();
+  const posB = pos.map((v, i) => i % 3 === 1 ? v - THICK : v), idxB = [];
+  for (let i = 1; i < n - 1; i++) idxB.push(0, i + 1, i);
+  const bot = new THREE.BufferGeometry(); bot.setAttribute('position', new THREE.Float32BufferAttribute(posB, 3)); bot.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); bot.setIndex(idxB); bot.computeVertexNormals();
+  const g = new THREE.Group();
+  const mt = new THREE.Mesh(top, f.flip ? matBack : matFront), mb = new THREE.Mesh(bot, f.flip ? matFront : matBack);
+  mt.castShadow = mb.castShadow = true; g.add(mt, mb);
+  const lp = []; for (let i = 0; i < n; i++) { const a = i * 3, b = ((i + 1) % n) * 3; lp.push(pos[a], pos[a + 1] + 0.0012, pos[a + 2], pos[b], pos[b + 1] + 0.0012, pos[b + 2]); }
+  const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3));
+  g.add(new THREE.LineSegments(lg, creaseMat));
+  return g;
+}
+function disposeGroup(g) { g.traverse(o => { if (o.geometry) o.geometry.dispose(); }); while (g.children.length) g.remove(g.children[0]); }
+function buildPaper(F) {
+  disposeGroup(paperGroup);
+  const h = stackHeights(F);
+  F.forEach((f, i) => paperGroup.add(facetObject(f, PAPER_Y + h[i] * LAYER_H)));
+}
+
+// ===================== Kamera =====================
+const cam = { yaw: 0, pitch: 0.62, dist: 6, tYaw: 0, tPitch: 0.62, sway: 0 };
+function fitCamera() {
+  const aspect = innerWidth / innerHeight; camera.aspect = aspect;
+  const vt = Math.tan(camera.fov * Math.PI / 360), ht = vt * aspect, R = 1.85, RH = aspect < 0.8 ? 1.42 : 1.85;
+  cam.dist = Math.max(R / vt * 1.2, RH / ht * 1.05, 4.6);
+  camera.updateProjectionMatrix();
+}
+function placeCamera() {
+  const y = cam.yaw + Math.sin(cam.sway) * 0.015, p = cam.pitch;
+  const tx = 0, tz = innerWidth < 600 ? 0.25 : 0.1;
+  camera.position.set(tx + Math.sin(y) * Math.sin(p) * cam.dist, Math.cos(p) * cam.dist, tz + Math.cos(y) * Math.sin(p) * cam.dist);
+  camera.lookAt(tx, 0, tz);
+}
+fitCamera(); placeCamera();
+
+// ===================== Overlay (2D) =====================
+const ov = $('overlay'), octx = ov.getContext('2d');
+let ovW = 0, ovH = 0;
+function sizeOverlay() { const dpr = Math.min(devicePixelRatio || 1, 2); ovW = innerWidth; ovH = innerHeight; ov.width = ovW * dpr; ov.height = ovH * dpr; ov.style.width = ovW + 'px'; ov.style.height = ovH + 'px'; octx.setTransform(dpr, 0, 0, dpr, 0, 0); }
+sizeOverlay();
+const _v = new THREE.Vector3();
+function proj(x, y, h) { _v.set(x, h || 0, -y).project(camera); return [(_v.x + 1) / 2 * ovW, (1 - _v.y) / 2 * ovH]; }
+const raycaster = new THREE.Raycaster(), _ndc = new THREE.Vector2(), tablePlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.02);
+function unproj(sx, sy) { _ndc.set(sx / ovW * 2 - 1, -(sy / ovH) * 2 + 1); raycaster.setFromCamera(_ndc, camera); const p = new THREE.Vector3(); if (!raycaster.ray.intersectPlane(tablePlane, p)) return null; return [p.x, -p.z]; }
+
+// ===================== Spielzustand =====================
+const S = {
+  mode: 'menu', level: 0, F: [], history: [], folds: 0, limit: 3, hintUsed: false, mountain: false,
+  snaps: [], drag: null, pending: null, hover: 0, anim: null, paused: false, match: 0, best: 0, done: false,
+  target: null, targetGrids: [], targetOutline: [], tutorial: 0, hint: null, time: 0, hoverSnap: null, lastSnapKey: '',
+  refStates: [],
+};
+function curLevel() { return LEVELS[S.level]; }
+function setTip(t) { const el = $('tip'); if (!t) { el.hidden = true; return; } el.hidden = false; el.textContent = t; }
+let toastT = 0;
+function toast(t, ms) { const el = $('toast'); el.textContent = t; el.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => { el.style.opacity = 0; }, ms || 1300); }
+
+function startLevel(i) {
+  S.level = i; const L = curLevel();
+  S.F = makeSheet(L.start); S.history = []; S.folds = 0; S.limit = L.ref.length + 2; S.hintUsed = false; S.mountain = false;
+  S.drag = null; S.pending = null; S.anim = null; S.paused = false; S.done = false; S.hint = null; S.time = 0;
+  S.tutorial = i === 0 ? 1 : 0; confetti = [];
+  matFront.color.copy(lin(L.col));
+  // Ziel = Ergebnis der Referenzlösung
+  S.target = runRef(L, L.ref.length);
+  const c = centroidOf(S.target);
+  S.targetGrids = SYMS.map((s, k) => rasterize(S.target, k, c));
+  S.targetOutline = unionOutline(S.target);
+  S.refStates = [];
+  drawTargetCard();
+  buildPaper(S.F); S.snaps = snapPoints(S.F);
+  evaluate();
+  S.mode = 'play';
+  $('modal').hidden = true; $('hud').hidden = false; $('toolbar').hidden = false; $('targetBox').hidden = false;
+  $('modeBtn').hidden = !L.mt;
+  updateHud();
+  setTip(L.intro);
+  cam.tYaw = 0; cam.tPitch = 0.62;
+}
+function refState(k) { if (!S.refStates[k]) S.refStates[k] = rasterize(runRef(curLevel(), k), 0, [0, 0]); return S.refStates[k]; }
+function evaluate() {
+  const g = rasterize(S.F);
+  const col = !!curLevel().colour;
+  let best = 0; for (const t of S.targetGrids) best = Math.max(best, compareGrids(g, t, col));
+  S.match = best;
+}
+function updateHud() {
+  const L = curLevel();
+  $('hLevel').textContent = `${S.level + 1} · ${L.name}`;
+  $('hFolds').textContent = `Falten ${S.folds}/${S.limit}`;
+  $('hFolds').classList.toggle('warn', S.folds >= S.limit - 1 && S.folds > 0);
+  $('hMatch').textContent = `${L.colour ? 'Form + Farbe' : 'Deckung'} ${Math.round(S.match * 100)} %`;
+  $('matchFill').style.width = (S.match * 100).toFixed(1) + '%';
+  $('matchMark').style.left = (THRESH * 100) + '%';
+  $('undoBtn').disabled = !S.history.length || !!S.anim;
+  $('resetBtn').disabled = !S.history.length || !!S.anim;
+  const mb = $('modeBtn'); mb.classList.toggle('on', S.mountain); mb.innerHTML = S.mountain ? '<b>⌃</b>Bergfalte' : '<b>⌄</b>Talfalte';
+}
+function drawTargetCard() {
+  const cv = $('targetCv'), g = cv.getContext('2d'), L = curLevel(), T = S.target;
+  g.clearRect(0, 0, cv.width, cv.height);
+  g.fillStyle = '#2a1d14'; g.fillRect(0, 0, cv.width, cv.height);
+  const bb = bboxOf(T.flatMap(f => f.pts)), sc = (cv.width - 28) / Math.max(bb[2] - bb[0], bb[3] - bb[1]);
+  const cx = (bb[0] + bb[2]) / 2, cy = (bb[1] + bb[3]) / 2;
+  const P = p => [cv.width / 2 + (p[0] - cx) * sc, cv.height / 2 - (p[1] - cy) * sc];
+  T.slice().sort((a, b) => a.layer - b.layer).forEach(f => {
+    g.beginPath(); f.pts.forEach((p, i) => { const q = P(p); i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]); }); g.closePath();
+    g.fillStyle = L.colour ? (f.flip ? BACK_COL : L.col) : '#f5c542'; g.fill();
+    g.strokeStyle = 'rgba(60,40,20,.35)'; g.lineWidth = 1.5; g.stroke();
+  });
+  $('targetLbl').textContent = L.colour ? 'Ziel: Form + Farbe' : 'Ziel: Umriss';
+}
+
+// ===================== Falten =====================
+function lineValid(a, b) { return splitFacets(S.F, a, b, 1); }
+function doFold(side) {
+  const p = S.pending; if (!p || S.anim) return;
+  const sp = splitFacets(S.F, p.a, p.b, side); if (!sp) return;
+  const nf = foldFacets(S.F, p.a, p.b, side, S.mountain);
+  S.history.push({ F: S.F, folds: S.folds });
+  S.pending = null; S.hint = null; S.hover = 0;
+  startAnim(sp, p.a, p.b, S.mountain, nf);
+  S.F = nf; S.folds++;
+  if (S.tutorial === 2) S.tutorial = 3;
+  tone(330, 0.16, 'triangle', 0.07); setTimeout(() => tone(460, 0.12, 'triangle', 0.05), 90);
+  updateHud();
+}
+function startAnim(sp, a, b, mountain, nf) {
+  disposeGroup(paperGroup);
+  const all = sp.stay.concat(sp.move), h = stackHeights(all);
+  const ys = all.map((f, i) => PAPER_Y + h[i] * LAYER_H);
+  const yMax = Math.max(...ys), yMin = Math.min(...ys);
+  const hAxis = mountain ? yMin - THICK - 0.002 : yMax + LAYER_H * 0.5;
+  const pivotPos = W(a[0], a[1], hAxis);
+  const axis = new THREE.Vector3(b[0] - a[0], 0, -(b[1] - a[1])).normalize();
+  const pivot = new THREE.Group(); pivot.position.copy(pivotPos);
+  const root = new THREE.Group(); paperGroup.add(root); root.add(pivot);
+  let reach = 0;
+  sp.stay.forEach((f, i) => root.add(facetObject(f, ys[i])));
+  sp.move.forEach((f, k) => { pivot.add(facetObject(f, ys[sp.stay.length + k], pivotPos));
+    for (const q of f.pts) reach = Math.max(reach, Math.abs(sideOf(a, sp.d, q)) / Math.hypot(sp.d[0], sp.d[1])); });
+  // Drehrichtung: bewegte Seite soll bei der Talfalte nach oben, bei der Bergfalte nach unten
+  const mc = sp.move[0].pts.reduce((s, q) => [s[0] + q[0], s[1] + q[1]], [0, 0]).map(v => v / sp.move[0].pts.length);
+  const v = W(mc[0], mc[1], hAxis).sub(pivotPos), up = new THREE.Vector3().crossVectors(axis, v).y;
+  let sign = up > 0 ? 1 : -1; if (mountain) sign = -sign;
+  S.anim = { t: 0, dur: 0.62, pivot, root, axis, sign, mountain, reach, nf };
+}
+function finishAnim() {
+  const A = S.anim; S.anim = null;
+  buildPaper(S.F); S.snaps = snapPoints(S.F);
+  snd('pop', 1.3);
+  evaluate(); updateHud();
+  const L = curLevel();
+  if (S.match >= THRESH) return win();
+  if (S.folds >= S.limit) return lose();
+  if (S.tutorial === 3) { setTip(S.level === 0 ? 'Fast! Ziel ist die goldene Kontur. Daneben gefaltet? ↶ macht die Falte rückgängig.' : null); S.tutorial = 0; }
+  else if (S.folds === S.limit - 1) setTip('Letzte Falte! Danach ist das Blatt ausgereizt.');
+  else setTip(null);
+}
+function undo() {
+  if (!S.history.length || S.anim || S.mode !== 'play') return;
+  const h = S.history.pop(); S.F = h.F; S.folds = h.folds; S.pending = null; S.hint = null;
+  buildPaper(S.F); S.snaps = snapPoints(S.F); evaluate(); updateHud();
+  tone(260, 0.12, 'sine', 0.07); $('undoBtn').classList.remove('glow');
+}
+function resetSheet() {
+  if (S.anim || S.mode !== 'play' || !S.history.length) return;
+  S.F = makeSheet(curLevel().start); S.history = []; S.folds = 0; S.pending = null; S.hint = null;
+  buildPaper(S.F); S.snaps = snapPoints(S.F); evaluate(); updateHud();
+  tone(200, 0.2, 'triangle', 0.07); setTip('Neues Blatt.');
+}
+function showHint() {
+  if (S.mode !== 'play' || S.anim) return;
+  const L = curLevel();
+  // Liegt der bisherige Weg auf der Referenzlösung?
+  const g = rasterize(S.F, 0, [0, 0]);
+  if (S.folds < L.ref.length && compareGrids(g, refState(S.folds), true) > 0.995) {
+    S.hint = L.ref[S.folds]; S.hintUsed = true;
+    setTip(`Tipp: Falte entlang der goldenen Linie – die markierte Seite klappt um${S.hint.mt ? ' (als Bergfalte!)' : ''}.`);
+    tone(880, 0.1, 'sine', 0.06);
+    return;
+  }
+  let k = 0; for (let i = S.history.length; i >= 0; i--) { const F = i === S.history.length ? S.F : S.history[i].F; if (i <= L.ref.length && compareGrids(rasterize(F, 0, [0, 0]), refState(i), true) > 0.995) { k = S.folds - i; break; } }
+  setTip(k > 0 ? `Dein Weg weicht von der Musterlösung ab – nimm ${k === 1 ? 'die letzte Falte' : 'die letzten ' + k + ' Falten'} zurück (↶) und frag nochmal.` : 'Kein Tipp möglich.');
+  $('undoBtn').classList.add('glow');
+  tone(300, 0.15, 'sine', 0.05);
+}
+function toggleMode() { if (!curLevel().mt || S.mode !== 'play') return; S.mountain = !S.mountain; updateHud(); tone(S.mountain ? 520 : 420, 0.06, 'sine', 0.05); }
+
+// ===================== Gewinnen / Verlieren =====================
+let confetti = [];
+function win() {
+  S.done = true; S.mode = 'won';
+  const L = curLevel(); let st = S.folds <= L.ref.length ? 3 : S.folds <= L.ref.length + 1 ? 2 : 1;
+  if (S.hintUsed) st = Math.max(1, st - 1);
+  const prev = starsOf(S.level); if (st > prev) { save.stars[S.level] = st; writeSave(); }
+  snd('coin'); setTimeout(() => snd('powerup'), 200);
+  for (let i = 0; i < 90; i++) confetti.push({ x: ovW / 2, y: ovH * 0.45, vx: (Math.random() - 0.5) * 9, vy: -Math.random() * 9 - 3, c: ['#f5c542', '#d9483b', '#2f7fc1', '#3a9d5d', '#fff'][i % 5], r: Math.random() * 6, life: 1.6 });
+  setTip(null);
+  setTimeout(() => {
+    if (S.mode !== 'won') return;
+    const last = S.level + 1 >= LEVELS.length;
+    showModal({ title: `✨ ${L.name} gefaltet!`, low: true,
+      body: `<div class="stars">${'★'.repeat(st)}${'☆'.repeat(3 - st)}</div><p>${S.folds} ${S.folds === 1 ? 'Falte' : 'Falten'} · Deckung ${Math.round(S.match * 100)} %${S.hintUsed ? ' · mit Tipp' : ''}</p>` +
+        `<p>${st === 3 ? 'Sauber wie aus dem Bastelbuch.' : st === 2 ? 'Gut! Mit weniger Falten oder ohne Tipp gibt es drei Sterne.' : 'Geschafft – aber die Musterlösung braucht nur ' + L.ref.length + '.'}</p>` +
+        (last ? '<p><b>Alle Modelle gefaltet!</b> Sterne gesamt: ' + totalStars() + ' / ' + LEVELS.length * 3 + '</p>' : ''),
+      btns: [[last ? 'Levelauswahl' : 'Nächstes Modell', () => last ? showMenu() : startLevel(S.level + 1), true], ['Nochmal', () => startLevel(S.level)]] });
+  }, 900);
+}
+function lose() {
+  S.mode = 'lost'; snd('gameOver'); setTip(null);
+  showModal({ title: '📄 Ausgefaltet',
+    body: `<p>Alle ${S.limit} Falten verbraucht – Deckung nur ${Math.round(S.match * 100)}&nbsp;% (nötig: ${Math.round(THRESH * 100)}&nbsp;%).</p><p>Das Blatt ist zerknittert wie ein Kassenbon in der Hosentasche.</p>`,
+    btns: [['Letzte Falte zurück', () => { closeModal(); S.mode = 'play'; undo(); }, true], ['Neues Blatt', () => startLevel(S.level)], ['Levelauswahl', showMenu]] });
+}
+
+// ===================== Modals =====================
+let modalPrimary = null;
+function showModal(o) {
+  $('mTitle').textContent = o.title; $('mBody').innerHTML = o.body || '';
+  const lv = $('mLevels'); lv.hidden = !o.levels;
+  if (o.levels) lv.innerHTML = LEVELS.map((l, i) => `<button class="lvl-btn" data-l="${i}"${unlocked(i) ? '' : ' disabled'}>${i + 1}. ${l.name}<small>${'★'.repeat(starsOf(i))}<span style="opacity:.3">${'★'.repeat(3 - starsOf(i))}</span></small></button>`).join('');
+  const bb = $('mBtns'); bb.innerHTML = ''; modalPrimary = null;
+  (o.btns || []).forEach(([t, fn, prim]) => { const b = document.createElement('button'); b.className = prim ? 'primary' : 'secondary'; b.textContent = t; b.addEventListener('click', () => { snd('pop', 1); fn(); }); bb.appendChild(b); if (prim) modalPrimary = fn; });
+  $('modal').classList.toggle('low', !!o.low);
+  $('modal').hidden = false;
+}
+function closeModal() { $('modal').hidden = true; }
+$('mLevels').addEventListener('click', e => { const b = e.target.closest('.lvl-btn'); if (b && !b.disabled) { snd('pop', 1); startLevel(+b.dataset.l); } });
+function firstOpen() { for (let i = 0; i < LEVELS.length; i++) if (!starsOf(i)) return i; return 0; }
+function showMenu() {
+  S.mode = 'menu'; S.pending = null; S.hint = null; $('hud').hidden = $('toolbar').hidden = $('targetBox').hidden = true; setTip(null);
+  const fo = firstOpen();
+  showModal({ title: '📄 Faltwerk 3D', levels: true,
+    body: `<p>Ein quadratisches Blatt, ein Schreibtisch, eine Zielform. Falte so lange, bis dein Papier von oben genau wie das Ziel aussieht – mit möglichst wenigen Knicken.</p><p style="opacity:.75">Sterne: ${totalStars()} / ${LEVELS.length * 3}</p>`,
+    btns: [[`${starsOf(fo) ? 'Nochmal' : 'Weiterfalten'}: ${LEVELS[fo].name}`, () => startLevel(fo), true], ['Anleitung', showHelp]] });
+}
+function showHelp() {
+  showModal({ title: '✂️ So wird gefaltet',
+    body: `<ul>
+      <li><b>Linie ziehen:</b> Mit Maus oder Finger quer über das Papier ziehen. Die Linie rastet an Ecken, Kantenmitten, Knickkreuzungen und den Rasterpunkten ein – und in 22,5°-Schritten.</li>
+      <li><b>Seite wählen:</b> Danach auf die Hälfte tippen, die umklappen soll. Alle Lagen auf dieser Seite werden mitgefaltet.</li>
+      <li><b>Talfalte / Bergfalte:</b> Talfalte klappt nach oben über das Papier, Bergfalte steckt die Seite darunter – wichtig, wenn die Farbe zählt (vorne bunt, hinten weiß).</li>
+      <li><b>Ziel:</b> Die goldene Kontur und das Kärtchen zeigen das Modell. Ab ${Math.round(THRESH * 100)} % Deckung ist es geschafft. Drehen und Spiegeln ist erlaubt.</li>
+      <li><b>Sterne:</b> So wenige Falten wie die Musterlösung = ★★★. Ein Tipp kostet einen Stern.</li>
+      <li><b>Tasten:</b> Z Zurück · R Neu · H Tipp · M Tal/Berg · Esc Abbrechen · P Pause · ←→↑↓ Kamera. Außerhalb des Papiers ziehen dreht die Kamera.</li>
+    </ul>`,
+    btns: [['Verstanden', showMenu, true]] });
+}
+function togglePause() {
+  if (S.mode === 'play' && !S.paused) {
+    S.paused = true; $('pauseBtn').textContent = '▶';
+    showModal({ title: '⏸ Pause', body: '<p>Das Papier wartet. Es hat ja Zeit.</p>', btns: [['Weiter', togglePause, true], ['Neues Blatt', () => { S.paused = false; $('pauseBtn').textContent = '⏸'; startLevel(S.level); }], ['Levelauswahl', () => { S.paused = false; $('pauseBtn').textContent = '⏸'; showMenu(); }]] });
+  } else if (S.paused) { S.paused = false; $('pauseBtn').textContent = '⏸'; closeModal(); }
+}
+$('pauseBtn').addEventListener('click', togglePause);
+$('menuBtn').addEventListener('click', () => { if (S.paused) { S.paused = false; $('pauseBtn').textContent = '⏸'; } showMenu(); });
+const soundLabel = () => { $('soundBtn').textContent = AC && AC.isMuted() ? '🔇' : '🔊'; };
+$('soundBtn').addEventListener('click', () => { if (AC) AC.toggleMute(); soundLabel(); }); soundLabel();
+document.addEventListener('visibilitychange', () => { if (document.hidden && S.mode === 'play' && !S.paused) togglePause(); });
+$('undoBtn').addEventListener('click', undo);
+$('resetBtn').addEventListener('click', resetSheet);
+$('hintBtn').addEventListener('click', showHint);
+$('modeBtn').addEventListener('click', toggleMode);
+
+// ===================== Eingabe =====================
+const SNAP_PX = matchMedia('(pointer: coarse)').matches ? 26 : 18;
+function unitsPerPx() { const a = unproj(ovW / 2, ovH / 2), b = unproj(ovW / 2 + 40, ovH / 2); return a && b ? Math.hypot(b[0] - a[0], b[1] - a[1]) / 40 : 0.01; }
+function nearestSnap(sx, sy, exclude) {
+  let best = null, bd = SNAP_PX * SNAP_PX;
+  for (const s of S.snaps) { if (exclude && Math.hypot(s.p[0] - exclude[0], s.p[1] - exclude[1]) < 1e-6) continue;
+    const q = proj(s.p[0], s.p[1], 0.02), d = (q[0] - sx) ** 2 + (q[1] - sy) ** 2 - (2 - s.kind) * 6; if (d < bd) { bd = d; best = s; } }
+  return best;
+}
+function snapToEdge(p) { // auf vorhandene Kanten/Knicke
+  const r = SNAP_PX * 0.7 * unitsPerPx(); let best = null, bd = r;
+  for (const f of S.F) for (let i = 0; i < f.pts.length; i++) {
+    const a = f.pts[i], b = f.pts[(i + 1) % f.pts.length], dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy; if (l2 < 1e-9) continue;
+    const t = clamp(((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2, 0, 1), q = [a[0] + t * dx, a[1] + t * dy], d = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    if (d < bd) { bd = d; best = q; } }
+  return best;
+}
+function paperBBox() { return bboxOf(S.F.flatMap(f => f.pts)); }
+function nearPaper(p, m) { const b = paperBBox(); return p[0] > b[0] - m && p[0] < b[2] + m && p[1] > b[1] - m && p[1] < b[3] + m; }
+function resolveEnd(a, sx, sy) {
+  const s = nearestSnap(sx, sy, a); if (s) return { p: s.p, snap: true };
+  const raw = unproj(sx, sy); if (!raw) return null;
+  const dx = raw[0] - a[0], dy = raw[1] - a[1], len = Math.hypot(dx, dy);
+  if (len > 0.05) {
+    const ang = Math.atan2(dy, dx), step = Math.PI / 8, k = Math.round(ang / step);
+    if (Math.abs(ang - k * step) < 0.065) return { p: [a[0] + Math.cos(k * step) * len, a[1] + Math.sin(k * step) * len], angle: true };
+  }
+  const e = snapToEdge(raw); if (e) return { p: e, snap: true };
+  return { p: raw };
+}
+let ptr = null;
+const cvEl = renderer.domElement;
+function localXY(e) { const r = cvEl.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+cvEl.addEventListener('pointerdown', e => {
+  if (ptr || S.mode !== 'play' || S.paused) return;
+  const [sx, sy] = localXY(e), tp = unproj(sx, sy);
+  ptr = { id: e.pointerId, sx, sy, moved: false, kind: 'maybe', tp };
+  try { cvEl.setPointerCapture(e.pointerId); } catch (er) {}
+  if (S.anim) { ptr.kind = 'none'; return; }
+  if (!tp || (!nearPaper(tp, 0.35) && !S.pending) || e.button === 2) ptr.kind = 'orbit';
+  else { const s = nearestSnap(sx, sy); ptr.start = s ? s.p : (snapToEdge(tp) || tp); }
+});
+cvEl.addEventListener('pointermove', e => {
+  const [sx, sy] = localXY(e);
+  if (!ptr || ptr.id !== e.pointerId) { // Hover
+    if (S.mode === 'play' && !S.anim) { const tp = unproj(sx, sy); if (S.pending && tp) { const d = [S.pending.b[0] - S.pending.a[0], S.pending.b[1] - S.pending.a[1]]; S.hover = Math.sign(sideOf(S.pending.a, d, tp)); } else S.hover = 0;
+      S.hoverSnap = !S.pending ? nearestSnap(sx, sy) : null; }
+    return;
+  }
+  const dx = sx - ptr.sx, dy = sy - ptr.sy;
+  if (!ptr.moved && dx * dx + dy * dy > 64) { ptr.moved = true; if (ptr.kind === 'maybe') { ptr.kind = 'line'; S.pending = null; S.hint = S.hint; } }
+  if (ptr.kind === 'orbit') { cam.tYaw = clamp(cam.tYaw - (sx - (ptr.lx || ptr.sx)) * 0.006, -0.7, 0.7); cam.tPitch = clamp(cam.tPitch - (sy - (ptr.ly || ptr.sy)) * 0.005, 0.18, 0.95); ptr.lx = sx; ptr.ly = sy; }
+  else if (ptr.kind === 'line') {
+    const r = resolveEnd(ptr.start, sx, sy); if (r) { ptr.end = r.p; ptr.endInfo = r; }
+    const key = r && r.snap ? r.p.join(',') : r && r.angle ? 'a' + Math.round(Math.atan2(r.p[1] - ptr.start[1], r.p[0] - ptr.start[0]) * 100) : '';
+    if (key && key !== S.lastSnapKey) tone(1400, 0.025, 'sine', 0.025); S.lastSnapKey = key;
+  }
+});
+function endPointer(e) {
+  if (!ptr || ptr.id !== e.pointerId) return;
+  const p = ptr; ptr = null;
+  if (p.kind === 'line' && p.end) {
+    const a = p.start, b = p.end;
+    if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 0.12) return;
+    if (!lineValid(a, b)) { toast('Die Linie muss das Papier teilen'); tone(150, 0.15, 'square', 0.04); return; }
+    S.pending = { a, b }; S.hover = 0;
+    if (S.tutorial === 1) S.tutorial = 2;
+    setTip(S.tutorial === 2 ? 'Gut! Jetzt tippe auf die Hälfte, die umgeklappt werden soll.' : (S.mountain ? 'Bergfalte: Tippe auf die Seite, die nach unten weggesteckt wird.' : 'Tippe auf die Seite, die umklappen soll. Esc bricht ab.'));
+  } else if (p.kind === 'maybe' && !p.moved && S.pending) {
+    const tp = unproj(p.sx, p.sy); if (!tp) return;
+    const d = [S.pending.b[0] - S.pending.a[0], S.pending.b[1] - S.pending.a[1]], side = Math.sign(sideOf(S.pending.a, d, tp));
+    if (side) doFold(side);
+  } else if (p.kind === 'maybe' && !p.moved && !S.pending && S.tutorial === 1) {
+    toast('Ziehen, nicht nur tippen!');
+  }
+}
+cvEl.addEventListener('pointerup', endPointer);
+cvEl.addEventListener('pointercancel', e => { if (ptr && ptr.id === e.pointerId) ptr = null; });
+cvEl.addEventListener('contextmenu', e => e.preventDefault());
+cvEl.addEventListener('wheel', e => { e.preventDefault(); cam.tPitch = clamp(cam.tPitch + Math.sign(e.deltaY) * 0.05, 0.18, 0.95); }, { passive: false });
+const keys = {};
+addEventListener('keydown', e => {
+  if (!$('modal').hidden) { if (e.key === 'Enter' && modalPrimary) { e.preventDefault(); const f = modalPrimary; f(); } else if ((e.key === 'Escape' || e.key === 'p' || e.key === 'P') && S.paused) togglePause(); return; }
+  if (S.mode !== 'play') return;
+  const k = e.key.toLowerCase();
+  if (k === 'escape') { if (S.pending || ptr) { S.pending = null; ptr = null; setTip(null); } else togglePause(); }
+  else if (k === 'p') togglePause();
+  else if (k === 'z' || k === 'backspace') { e.preventDefault(); undo(); }
+  else if (k === 'r') resetSheet();
+  else if (k === 'h') showHint();
+  else if (k === 'm') toggleMode();
+  keys[e.key] = true;
+});
+addEventListener('keyup', e => { keys[e.key] = false; });
+addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); sizeOverlay(); fitCamera(); });
+
+// ===================== Overlay zeichnen =====================
+function polyPath(pts, h) { octx.beginPath(); pts.forEach((p, i) => { const q = proj(p[0], p[1], h); i ? octx.lineTo(q[0], q[1]) : octx.moveTo(q[0], q[1]); }); octx.closePath(); }
+function lineAcross(a, b) { // unendliche Linie auf Papierbereich zuschneiden
+  const bb = paperBBox(), m = 0.35, d = [b[0] - a[0], b[1] - a[1]], l = Math.hypot(d[0], d[1]); const u = [d[0] / l, d[1] / l];
+  let t0 = -Infinity, t1 = Infinity;
+  [[0, bb[0] - m, bb[2] + m], [1, bb[1] - m, bb[3] + m]].forEach(([k, lo, hi]) => {
+    if (Math.abs(u[k]) < 1e-9) { if (a[k] < lo || a[k] > hi) { t0 = 1; t1 = 0; } return; }
+    let ta = (lo - a[k]) / u[k], tb = (hi - a[k]) / u[k]; if (ta > tb) [ta, tb] = [tb, ta]; t0 = Math.max(t0, ta); t1 = Math.min(t1, tb); });
+  if (t1 < t0) return null; return [[a[0] + u[0] * t0, a[1] + u[1] * t0], [a[0] + u[0] * t1, a[1] + u[1] * t1]];
+}
+function drawFoldPreview(a, b, col, side, mountain, fill) {
+  const seg = lineAcross(a, b);
+  if (seg) { const p = proj(seg[0][0], seg[0][1], 0.03), q = proj(seg[1][0], seg[1][1], 0.03);
+    octx.save(); octx.setLineDash(mountain ? [12, 5, 3, 5] : [10, 7]); octx.lineWidth = 3; octx.strokeStyle = 'rgba(0,0,0,.45)'; octx.beginPath(); octx.moveTo(p[0], p[1]); octx.lineTo(q[0], q[1]); octx.stroke();
+    octx.lineWidth = 2; octx.strokeStyle = col; octx.stroke(); octx.restore(); }
+  if (side) {
+    const sp = splitFacets(S.F, a, b, side); if (!sp) return;
+    octx.fillStyle = fill || 'rgba(120,190,255,.22)'; sp.move.forEach(f => { polyPath(f.pts, 0.03); octx.fill(); });
+    octx.save(); octx.setLineDash([5, 5]); octx.strokeStyle = 'rgba(160,215,255,.95)'; octx.lineWidth = 1.6;
+    const d = sp.d; sp.move.forEach(f => { polyPath(f.pts.map(p => reflectPt(a, d, p)), 0.03); octx.stroke(); }); octx.restore();
+    // Pfeil vom Schwerpunkt zur Spiegelung
+    let cx = 0, cy = 0, n = 0; sp.move.forEach(f => f.pts.forEach(p => { cx += p[0]; cy += p[1]; n++; })); cx /= n; cy /= n;
+    const r = reflectPt(a, d, [cx, cy]), P = proj(cx, cy, 0.03), Q = proj(r[0], r[1], 0.03);
+    const mx = (P[0] + Q[0]) / 2, my = (P[1] + Q[1]) / 2 - Math.hypot(Q[0] - P[0], Q[1] - P[1]) * 0.25;
+    octx.strokeStyle = col; octx.lineWidth = 3; octx.beginPath(); octx.moveTo(P[0], P[1]); octx.quadraticCurveTo(mx, my, Q[0], Q[1]); octx.stroke();
+    const ang = Math.atan2(Q[1] - my, Q[0] - mx); octx.fillStyle = col; octx.beginPath(); octx.moveTo(Q[0], Q[1]);
+    octx.lineTo(Q[0] - 13 * Math.cos(ang - 0.45), Q[1] - 13 * Math.sin(ang - 0.45)); octx.lineTo(Q[0] - 13 * Math.cos(ang + 0.45), Q[1] - 13 * Math.sin(ang + 0.45)); octx.fill();
+  }
+}
+function dot(p, r, fill, stroke) { const q = proj(p[0], p[1], 0.03); octx.beginPath(); octx.arc(q[0], q[1], r, 0, Math.PI * 2); if (fill) { octx.fillStyle = fill; octx.fill(); } if (stroke) { octx.strokeStyle = stroke; octx.lineWidth = 2; octx.stroke(); } }
+function drawOverlay(dt) {
+  octx.clearRect(0, 0, ovW, ovH);
+  if (S.mode === 'play' || S.mode === 'won' || S.mode === 'lost') {
+    // Ziel-Kontur
+    octx.save(); octx.fillStyle = 'rgba(245,197,66,.07)'; octx.beginPath();
+    S.target.forEach(f => f.pts.forEach((p, i) => { const q = proj(p[0], p[1], 0); i ? octx.lineTo(q[0], q[1]) : octx.moveTo(q[0], q[1]); if (i === f.pts.length - 1) octx.closePath(); }));
+    octx.fill('nonzero');
+    octx.strokeStyle = 'rgba(245,197,66,.85)'; octx.lineWidth = 2; octx.setLineDash([6, 5]); octx.beginPath();
+    for (const [a, b] of S.targetOutline) { const p = proj(a[0], a[1], 0.002), q = proj(b[0], b[1], 0.002); octx.moveTo(p[0], p[1]); octx.lineTo(q[0], q[1]); }
+    octx.stroke(); octx.restore();
+  }
+  if (S.mode === 'play' && !S.anim) {
+    const dragging = ptr && ptr.kind === 'line';
+    // Fangpunkte
+    const alpha = dragging ? 0.9 : 0.4;
+    for (const s of S.snaps) { const q = proj(s.p[0], s.p[1], 0.03); octx.beginPath(); octx.arc(q[0], q[1], s.kind === 2 ? 2 : 3, 0, Math.PI * 2); octx.fillStyle = `rgba(255,255,255,${s.kind === 2 ? alpha * 0.7 : alpha})`; octx.fill(); octx.strokeStyle = `rgba(40,25,10,${alpha * 0.6})`; octx.lineWidth = 1; octx.stroke(); }
+    if (S.hint && !dragging) {
+      drawFoldPreview(S.hint.a, S.hint.b, '#f5c542', foldSide(S.hint), !!S.hint.mt, 'rgba(245,197,66,.28)');
+      dot(S.hint.a, 7, null, '#f5c542'); dot(S.hint.b, 7, null, '#f5c542');
+    }
+    if (dragging && ptr.end) {
+      drawFoldPreview(ptr.start, ptr.end, ptr.endInfo && ptr.endInfo.angle ? '#9ee6a8' : '#ffffff', 0, S.mountain);
+      const p = proj(ptr.start[0], ptr.start[1], 0.03), q = proj(ptr.end[0], ptr.end[1], 0.03);
+      octx.strokeStyle = '#ffffff'; octx.lineWidth = 3.5; octx.beginPath(); octx.moveTo(p[0], p[1]); octx.lineTo(q[0], q[1]); octx.stroke();
+      dot(ptr.start, 7, '#ffffff', '#3a2414'); dot(ptr.end, 7, ptr.endInfo && ptr.endInfo.snap ? '#f5c542' : '#ffffff', '#3a2414');
+    } else if (S.pending) {
+      drawFoldPreview(S.pending.a, S.pending.b, S.mountain ? '#ff9a7a' : '#8fd0ff', S.hover, S.mountain);
+      dot(S.pending.a, 6, '#ffffff', '#3a2414'); dot(S.pending.b, 6, '#ffffff', '#3a2414');
+    } else if (S.hoverSnap) dot(S.hoverSnap.p, 7, null, '#f5c542');
+  }
+  // Konfetti
+  if (confetti.length) {
+    confetti = confetti.filter(c => (c.life -= dt) > 0);
+    for (const c of confetti) { c.vy += 18 * dt; c.x += c.vx * 60 * dt; c.y += c.vy * 60 * dt * 0.5; c.r += dt * 8; octx.save(); octx.translate(c.x, c.y); octx.rotate(c.r); octx.fillStyle = c.c; octx.globalAlpha = Math.min(1, c.life); octx.fillRect(-4, -2.5, 8, 5); octx.restore(); }
+  }
+}
+
+// ===================== Hauptschleife =====================
+let last = performance.now(), frameMs = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const t0 = performance.now();
+  if (!S.paused) {
+    if (S.mode === 'play') S.time += dt;
+    // Kamera
+    const kr = 1.2 * dt; if (keys.ArrowLeft) cam.tYaw = clamp(cam.tYaw + kr, -0.7, 0.7); if (keys.ArrowRight) cam.tYaw = clamp(cam.tYaw - kr, -0.7, 0.7);
+    if (keys.ArrowUp) cam.tPitch = clamp(cam.tPitch - kr * 0.7, 0.18, 0.95); if (keys.ArrowDown) cam.tPitch = clamp(cam.tPitch + kr * 0.7, 0.18, 0.95);
+    cam.sway += dt * 0.5;
+    const k = 1 - Math.exp(-dt * 8); cam.yaw += (cam.tYaw - cam.yaw) * k; cam.pitch += (cam.tPitch - cam.pitch) * k;
+    if (S.mode === 'menu') cam.tYaw = Math.sin(now * 0.00015) * 0.35;
+    // Faltanimation
+    if (S.anim) {
+      const A = S.anim; A.t = Math.min(1, A.t + dt / A.dur);
+      const e = A.t < 0.5 ? 2 * A.t * A.t : 1 - Math.pow(-2 * A.t + 2, 2) / 2;
+      A.pivot.quaternion.setFromAxisAngle(A.axis, A.sign * Math.PI * e);
+      A.root.position.y = A.mountain ? A.reach * Math.sin(Math.PI * Math.min(1, A.t * 1.15)) * 1.02 + 0.01 : Math.sin(Math.PI * A.t) * 0.04;
+      if (A.t >= 1) finishAnim();
+    }
+  }
+  placeCamera();
+  renderer.render(scene, camera);
+  drawOverlay(dt);
+  frameMs = frameMs * 0.95 + (performance.now() - t0) * 0.05;
+}
+requestAnimationFrame(frame);
+
+// Startbildschirm: Demo-Blatt auf dem Tisch
+matFront.color.copy(lin(LEVELS[0].col));
+S.target = makeSheet('square'); S.targetOutline = []; buildPaper(makeSheet('square'));
+showMenu();
+
+// Test-/Debug-Zugriff
+window.__faltwerk = { S, LEVELS, proj: (x, y) => proj(x, y, 0.02), startLevel, foldSide, runRef, frameMs: () => frameMs, undo,
+  testFold: (a, b, side, mt) => { if (S.anim || S.mode !== 'play') return false; S.mountain = !!mt; S.pending = { a, b }; doFold(side); return true; } };
+})();
+</script>
+</body>
+</html>
