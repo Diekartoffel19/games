@@ -1,0 +1,1465 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Hellhörig</title>
+<meta name="description" content="Schall-Puzzle im Altbau: Übe Trompete, Schlagzeug oder Subwoofer, während sich der Schall als echte 2D-Welle durchs hellhörige Haus ausbreitet. Teppiche, Regale und Eierkarton gegen Beschwerden – drei Beschwerden und die Kündigung liegt im Briefkasten.">
+<meta name="theme-color" content="#0e0c12">
+<link rel="icon" type="image/x-icon" href="../src/favicon.ico">
+<link rel="stylesheet" href="../style.css">
+<script src="../src/arcade-core.js"></script>
+<style>
+  :root { --fg:#f1ece4; --dim:#9a93a0; --accent:#ffb347; --cool:#62b6ff; --bad:#ff5d5d; --good:#7fe08a; --panel:#17141c; --panel2:#201b26; --line:rgba(255,179,71,.25); }
+  html, body { height:100%; }
+  body { padding:0; margin:0; overflow:hidden; text-align:left; background:#0e0c12; color:var(--fg); user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; touch-action:manipulation; }
+  .hidden { display:none !important; }
+  .back { position:fixed; top:8px; left:8px; min-height:34px; padding:6px 12px; }
+
+  #app { display:grid; grid-template-columns: minmax(0, 1fr) 272px; grid-template-rows: auto 1fr auto; height:100vh; height:100dvh; }
+  #bar { grid-column:1 / 3; display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:8px 10px 8px 104px; background:var(--panel); border-bottom:1px solid rgba(255,255,255,.06); min-height:52px; }
+  #bar .ttl { font-weight:800; font-size:16px; white-space:nowrap; }
+  #bar .ttl small { color:var(--dim); font-weight:600; margin-left:4px; }
+  .pill { background:var(--panel2); border:1px solid rgba(255,255,255,.08); border-radius:10px; padding:4px 10px; font-size:13px; white-space:nowrap; font-variant-numeric:tabular-nums; display:flex; align-items:center; gap:6px; }
+  #clock { font-size:17px; font-weight:800; }
+  #prac { min-width:170px; }
+  #prac .pb { flex:1; height:8px; background:rgba(255,255,255,.1); border-radius:5px; overflow:hidden; min-width:70px; }
+  #prac .pb i { display:block; height:100%; width:0; background:linear-gradient(90deg,#ffb347,#ffe08a); }
+  #strikes { letter-spacing:2px; }
+  #strikes .x { opacity:.25; filter:grayscale(1); }
+  #strikes .x.on { opacity:1; filter:none; }
+  .sp { flex:1; }
+  .ib { background:var(--panel2); color:var(--fg); border:1px solid rgba(255,255,255,.12); border-radius:10px; min-width:40px; min-height:36px; font-size:17px; cursor:pointer; }
+  .ib:hover { border-color:var(--accent); }
+
+  #stage { grid-column:1; grid-row:2; position:relative; display:flex; align-items:center; justify-content:center; overflow:hidden; min-height:0; }
+  #cv { margin:0; border-radius:6px; border:1px solid rgba(255,255,255,.08); background:#000; touch-action:none; cursor:crosshair; max-width:none; }
+  #tip { position:absolute; left:50%; bottom:10px; transform:translateX(-50%); width:min(560px, calc(100% - 20px)); background:rgba(20,16,24,.94); border:1px solid var(--accent); border-radius:12px; padding:9px 12px; font-size:14px; line-height:1.4; z-index:5; box-shadow:0 8px 30px rgba(0,0,0,.5); }
+  #tip b { color:var(--accent); }
+  #tip button { margin-top:6px; }
+  #msg { position:absolute; left:50%; top:10px; transform:translateX(-50%); pointer-events:none; display:flex; flex-direction:column; gap:5px; align-items:center; z-index:4; width:90%; }
+  #msg div { background:rgba(15,12,18,.92); border:1px solid rgba(255,255,255,.15); border-radius:10px; padding:6px 12px; font-size:14px; font-weight:700; animation:mfade 3s forwards; text-align:center; }
+  #msg div.bad { border-color:var(--bad); color:#ffd2d2; }
+  #msg div.good { border-color:var(--good); color:#d8ffdc; }
+  @keyframes mfade { 0% { opacity:0; transform:translateY(6px);} 8%,80% { opacity:1; transform:none;} 100% { opacity:0; } }
+
+  #side { grid-column:2; grid-row:2 / 4; background:var(--panel); border-left:1px solid rgba(255,255,255,.06); overflow:auto; padding:8px; display:flex; flex-direction:column; gap:8px; }
+  #nbs { display:flex; flex-direction:column; gap:8px; }
+  #side h3 { margin:2px 2px 0; font-size:12px; color:var(--dim); text-transform:uppercase; letter-spacing:.08em; }
+  .nb { background:var(--panel2); border:1px solid rgba(255,255,255,.07); border-radius:12px; padding:8px 9px; transition:border-color .2s, background .2s; }
+  .nb.over { border-color:var(--bad); background:#2a1a20; }
+  .nb.away { opacity:.6; }
+  .nbh { display:flex; align-items:center; gap:8px; }
+  .nbh .em { font-size:26px; line-height:1; }
+  .nbh .nm { flex:1; min-width:0; }
+  .nbh b { display:block; font-size:13.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .nbh small { display:block; color:var(--dim); font-size:11.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .nbh .db { font-weight:800; font-size:15px; font-variant-numeric:tabular-nums; text-align:right; min-width:52px; white-space:nowrap; }
+  .nbh .db small { font-weight:600; font-size:10.5px; }
+  .tl { position:relative; height:9px; border-radius:4px; margin:7px 0 5px; overflow:hidden; }
+  .tl u { position:absolute; top:-2px; bottom:-2px; width:2px; background:#fff; box-shadow:0 0 4px #fff; }
+  .ann { height:7px; background:rgba(255,255,255,.08); border-radius:4px; overflow:hidden; }
+  .ann i { display:block; height:100%; width:0; background:var(--good); }
+  .legend { font-size:11px; color:var(--dim); line-height:1.5; padding:2px; }
+  .legend span { white-space:nowrap; }
+  .legend i { display:inline-block; width:10px; height:8px; border-radius:2px; margin:0 3px 0 6px; vertical-align:middle; }
+
+  #tools { grid-column:1; grid-row:3; background:var(--panel); border-top:1px solid rgba(255,255,255,.06); padding:8px 10px calc(8px + env(safe-area-inset-bottom)); display:flex; gap:8px; flex-wrap:wrap; align-items:stretch; }
+  .grp { display:flex; gap:5px; flex-wrap:wrap; align-items:stretch; }
+  .tb { background:var(--panel2); color:var(--fg); border:1px solid rgba(255,255,255,.1); border-radius:10px; padding:5px 8px; font:inherit; font-size:12px; cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:center; min-width:52px; min-height:48px; line-height:1.15; }
+  .tb .i { font-size:19px; }
+  .tb small { color:var(--dim); font-size:10.5px; }
+  .tb.on { border-color:var(--accent); background:#33261a; box-shadow:0 0 0 1px var(--accent) inset; }
+  .tb:disabled { opacity:.35; cursor:not-allowed; }
+  .tb.big { min-width:96px; font-weight:800; font-size:14px; background:#3a2a14; border-color:var(--accent); }
+  .tb.big.play { background:#173a22; border-color:var(--good); }
+  .tb.big.stop { background:#3a1717; border-color:var(--bad); }
+  .tb.big .i { font-size:20px; }
+
+  .ov { position:fixed; inset:0; z-index:50; display:flex; align-items:center; justify-content:center; background:radial-gradient(ellipse at 50% 30%, rgba(60,36,20,.85), rgba(8,6,10,.97)); padding:14px; overflow:auto; }
+  .ov .card { width:min(620px, 100%); background:#16121b; border:1px solid var(--line); border-radius:16px; padding:20px 20px 16px; box-shadow:0 20px 60px rgba(0,0,0,.6); max-height:100%; overflow:auto; text-align:left; }
+  .ov .card:hover { transform:none; background:#16121b; border-color:var(--line); }
+  .card h1 { margin:0; font-size:clamp(32px, 7vw, 44px); }
+  .card h1 em { font-style:normal; color:var(--accent); text-shadow:0 0 16px rgba(255,179,71,.5); }
+  .card h2 { margin:0 0 6px; font-size:22px; }
+  .card .sub { color:var(--dim); margin:6px 0 14px; line-height:1.45; font-size:15px; text-align:left; }
+  .logo { font-size:40px; }
+  #lvls { display:grid; gap:7px; }
+  .lv { display:flex; align-items:center; gap:10px; width:100%; background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.08); border-radius:12px; padding:9px 11px; color:var(--fg); font:inherit; cursor:pointer; text-align:left; }
+  .lv:hover:not(:disabled) { border-color:var(--accent); background:rgba(255,179,71,.08); }
+  .lv:disabled { opacity:.4; cursor:not-allowed; }
+  .lv .n { font-size:24px; width:32px; text-align:center; }
+  .lv .t { flex:1; min-width:0; }
+  .lv .t b { display:block; font-size:15px; }
+  .lv .t small { color:var(--dim); font-size:12.5px; }
+  .lv .s { color:var(--accent); white-space:nowrap; text-align:right; font-size:14px; }
+  .lv .s small { display:block; color:var(--dim); font-size:11px; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; margin-top:14px; }
+  button.main { background:var(--accent); color:#1d1206; border:0; border-radius:10px; padding:10px 18px; font:inherit; font-weight:800; cursor:pointer; min-height:44px; }
+  button.ghost { background:transparent; color:var(--fg); border:1px solid rgba(255,255,255,.22); border-radius:10px; padding:10px 18px; font:inherit; font-weight:700; cursor:pointer; min-height:44px; }
+  details { margin-top:12px; color:var(--dim); font-size:13.5px; line-height:1.55; }
+  summary { cursor:pointer; color:var(--fg); font-weight:700; }
+  ul.tips { padding-left:18px; margin:8px 0 0; color:#ddd5e2; font-size:14px; line-height:1.5; }
+  .bnb { display:flex; gap:8px; align-items:flex-start; margin:6px 0; font-size:14px; line-height:1.35; }
+  .bnb span { font-size:22px; }
+  .bnb small { color:var(--dim); }
+  #eStars { font-size:34px; letter-spacing:4px; color:var(--accent); margin:2px 0 4px; }
+  #eStats { width:100%; border-collapse:collapse; font-size:14px; margin-top:6px; }
+  #eStats td { padding:4px 2px; border-bottom:1px solid rgba(255,255,255,.06); }
+  #eStats td:last-child { text-align:right; font-variant-numeric:tabular-nums; }
+  #eStats tr.total td { font-weight:800; color:var(--accent); font-size:16px; border:0; }
+  #best { color:var(--dim); font-size:13px; margin-top:10px; }
+
+  @media (max-width: 820px) {
+    #app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto 1fr; align-content:start; height:auto; min-height:100dvh; }
+    body { overflow:auto; }
+    .back { font-size:13px; padding:4px 10px; min-height:32px; top:7px; left:6px; }
+    #bar { grid-column:1; gap:5px; min-width:0; }
+    #bar .ttl { font-size:14px; order:-3; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+    #bar .ttl small { display:none; }
+    #muteBtn, #pauseBtn { order:-2; min-height:32px; min-width:36px; font-size:15px; }
+    #bar .sp { order:-1; flex-basis:100%; height:0; }
+    #bar { padding-left:6px; }
+    #bar .ttl { padding-left:88px; }
+    .pill { padding:3px 6px; font-size:12px; gap:4px; }
+    #clock { font-size:14px; }
+    #prac { min-width:100px; flex:1; }
+    #prac .pb { min-width:30px; }
+    #strikes { letter-spacing:0; font-size:11px; }
+    #stage { grid-row:2; padding:4px 0; flex-direction:column; }
+    #tools { align-content:flex-start; }
+    #side { grid-column:1; grid-row:3; border-left:0; padding:6px; overflow:visible; }
+    #nbs { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:6px; }
+    .nb { min-width:0; }
+    #side h3, .legend { display:none; }
+    .nb { padding:6px 7px; }
+    .nbh .em { font-size:20px; }
+    .nbh b { font-size:12px; }
+    .nbh small { font-size:10.5px; }
+    .nbh .db { font-size:13px; min-width:40px; }
+    #tools { grid-row:4; padding:6px 6px calc(8px + env(safe-area-inset-bottom)); gap:6px; }
+    .tb { min-width:44px; min-height:44px; padding:3px 5px; font-size:10.5px; }
+    .tb.big { min-width:80px; }
+    .grp.act, .grp.vol { order:-1; }
+    .tb .nm { display:none; }
+    .tb.big .nm { display:inline; }
+    #tip { font-size:13px; position:static; transform:none; width:calc(100% - 12px); margin-top:6px; }
+  }
+</style>
+</head>
+<body>
+<a href="../index.html" class="back">← Arcade</a>
+
+<div id="app">
+  <div id="bar">
+    <div class="ttl" id="lvTitle">Hellhörig<small></small></div>
+    <div class="pill" id="clock">08:00</div>
+    <div class="pill" id="prac" title="Übungsfortschritt">🎼 <div class="pb"><i id="pracBar"></i></div><span id="pracTxt">0/60</span></div>
+    <div class="pill" id="budget" title="Budget">💶 <span id="budTxt">0 €</span></div>
+    <div class="pill" id="strikes" title="Beschwerden (3 = Kündigung)"><span class="x">📮</span><span class="x">📮</span><span class="x">📮</span></div>
+    <div class="sp"></div>
+    <button class="ib" id="muteBtn" title="Ton an/aus">🔊</button>
+    <button class="ib" id="pauseBtn" title="Pause (P)">⏸</button>
+  </div>
+  <div id="stage">
+    <canvas id="cv"></canvas>
+    <div id="tip" class="hidden"></div>
+    <div id="msg"></div>
+  </div>
+  <div id="side">
+    <h3>Nachbarn</h3>
+    <div id="nbs"></div>
+    <div class="legend">Zeitplan 8–22 Uhr (weiß = jetzt):<br><span><i style="background:#c0392b"></i>sehr empfindlich</span> <span><i style="background:#d68a1c"></i>empfindlich</span> <span><i style="background:#3f8f4c"></i>entspannt</span> <span><i style="background:#4a4652"></i>nicht da</span></div>
+    <div class="legend">Wellenfeld: <span><i style="background:#ffaa3c"></i>Überdruck</span> <span><i style="background:#46a0ff"></i>Unterdruck</span><br>Ring ums Gesicht = Ärger · gestrichelt = Hörbereich</div>
+  </div>
+  <div id="tools"></div>
+</div>
+
+<div id="menu" class="ov">
+  <div class="card">
+    <div class="logo">🎺🏚️👂</div>
+    <h1>Hell<em>hörig</em></h1>
+    <p class="sub">Berliner Altbau, 1896. Stuck an der Decke, Holzdielen unterm Fuß – und Wände wie Pappe. Du musst üben: Trompete, Schlagzeug, Bass. Deine Nachbarn müssen schlafen. Sieh zu, wie sich der Schall als Welle durchs Haus frisst, und dämm, was das Budget hergibt.</p>
+    <div id="lvls"></div>
+    <div id="best"></div>
+    <details>
+      <summary>Steuerung & Regeln</summary>
+      <b>Klick / Tippen</b> mit Werkzeug: Dämmung platzieren · <b>✋ Hand</b>: Instrument ziehen, Türen öffnen/schließen<br>
+      <b>🗑️</b> oder <b>Rechtsklick</b>: Dämmung entfernen (volle Erstattung) · <b>R</b> drehen<br>
+      <b>Leertaste</b> spielen/stoppen · <b>1–3</b> Lautstärke · <b>F</b> Zeit vorspulen · <b>T</b> Probe (vor Tagesbeginn) · <b>P / Esc</b> Pause<br>
+      Jeder Nachbar hat eine Schmerzgrenze (dB), die sich über den Tag ändert. Liegt der Pegel bei ihm darüber, füllt sich sein Ärger-Balken. Voll = Beschwerde. 3 Beschwerden = Kündigung. Ziel: den Übungsbalken bis 22 Uhr (Nachtruhe) füllen.
+    </details>
+  </div>
+</div>
+
+<div id="brief" class="ov hidden">
+  <div class="card">
+    <h2 id="bTitle"></h2>
+    <p id="bText" class="sub"></p>
+    <div id="bNbs"></div>
+    <ul class="tips" id="bTips"></ul>
+    <div class="row"><button class="main" id="bGo">Los geht's</button><button class="ghost" id="bBack">Zurück</button></div>
+  </div>
+</div>
+
+<div id="end" class="ov hidden">
+  <div class="card">
+    <h2 id="eTitle"></h2>
+    <div id="eStars"></div>
+    <p id="eText" class="sub"></p>
+    <table id="eStats"></table>
+    <div class="row"><button class="main" id="eNext">Nächstes Level</button><button class="ghost" id="eRetry">Nochmal</button><button class="ghost" id="eMenu">Menü</button></div>
+  </div>
+</div>
+
+<div id="pause" class="ov hidden">
+  <div class="card">
+    <h2>Pause</h2>
+    <p class="sub">Kurz durchatmen. Das Haus hält die Luft an.</p>
+    <div class="row"><button class="main" id="pRes">Weiter</button><button class="ghost" id="pRetry">Neu starten</button><button class="ghost" id="pMenu">Menü</button></div>
+  </div>
+</div>
+
+<script>
+'use strict';
+// =====================================================================
+//  HELLHÖRIG – Schall-Puzzle im Altbau mit echter 2D-Wellengleichung
+// =====================================================================
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const rand = (a, b) => a + Math.random() * (b - a);
+const pick = a => a[Math.floor(Math.random() * a.length)];
+
+// ---------- Raster ----------
+const TW = 40, TH = 25, CS = 4;            // Kacheln & Zellen pro Kachel
+const W = TW * CS, H = TH * CS, N = W * H; // 160 x 100 Wellenzellen
+const C2 = 0.42;                           // (c*dt/dx)^2 in Luft (CFL: < 0.5)
+const SPS = 480;                           // Simulationsschritte pro Sekunde (Qualität 1)
+const DB_OFF = 108;                        // dB-Kalibrierung
+const VIS_GAIN = 900, VIS_NORM = 1 / Math.log(1 + VIS_GAIN * 0.5); // Sichtbarkeit (logarithmisch)
+
+// ---------- Materialien (m = Masse/Trägheit, d = Dämpfung, nu = Hochton-Dämpfung) ----------
+const MAT = {
+  '~': { name: 'Draußen', m: 1, d: 0.02, nu: 0, solid: false, col: [30, 40, 60] },
+  '.': { name: 'Wohnung', m: 1, d: 0.0016, nu: 0, solid: false, col: [34, 30, 38] },
+  ',': { name: 'Deine Wohnung', m: 1, d: 0.0016, nu: 0, solid: false, col: [52, 42, 32] },
+  '#': { name: 'Ziegelmauer', m: 9, d: 0.028, nu: 0.09, solid: true, col: [112, 58, 44] },
+  '=': { name: 'Holzbalkendecke', m: 6, d: 0.012, nu: 0.05, solid: true, col: [126, 88, 50] },
+  '_': { name: 'Betondecke', m: 12, d: 0.03, nu: 0.1, solid: true, col: [96, 96, 104] },
+  '|': { name: 'Leichtbauwand', m: 4, d: 0.016, nu: 0.06, solid: true, col: [150, 140, 126] },
+  'W': { name: 'Fenster', m: 3, d: 0.01, nu: 0.03, solid: true, col: [80, 124, 156] },
+  'D': { name: 'Tür (zu)', m: 3, d: 0.02, nu: 0.04, solid: true, col: [118, 76, 40] },
+};
+const SOLID_CH = '#=_|WDd';
+
+// ---------- Dämm-Gegenstände ----------
+const ITEMS = {
+  teppich:  { name: 'Teppich', icon: '🟫', cost: 30, w: 3, h: 1, rot: false, need: 'floor', m: 1.3, d: 0.07, nu: 0.03, slab: 0.09, decouple: 0.35, col: [150, 52, 48], tip: 'Auf den Boden. Dämpft Trittschall in die Decke darunter.' },
+  schaum:   { name: 'Eierkarton', icon: '🥚', cost: 20, w: 1, h: 3, rot: true, need: 'wall', m: 1.1, d: 0.09, nu: 0.06, col: [206, 192, 150], tip: 'An Wand/Decke. Schluckt hohe Töne, gegen Bass fast wirkungslos.' },
+  vorhang:  { name: 'Vorhang', icon: '🎭', cost: 15, w: 1, h: 6, rot: false, need: 'ceil', m: 1.4, d: 0.06, nu: 0.03, col: [128, 40, 84], tip: 'Bodenlang, hängt von der Decke. Gut vor Türen oder als Raumteiler.' },
+  regal:    { name: 'Bücherregal', icon: '📚', cost: 60, w: 1, h: 5, rot: false, need: 'floor', m: 8, d: 0.045, nu: 0.08, col: [110, 74, 38], tip: 'Schwer! Vor eine Wand gestellt, macht es sie dicker.' },
+  matratze: { name: 'Matratze', icon: '🛏️', cost: 45, w: 1, h: 4, rot: true, need: 'floor', m: 2.2, d: 0.11, nu: 0.03, col: [196, 200, 222], tip: 'An die Wand gelehnt: schluckt auch tiefe Töne.' },
+  podest:   { name: 'Gummi-Podest', icon: '⬛', cost: 50, w: 2, h: 1, rot: false, need: 'floor', m: 3, d: 0.09, nu: 0.04, slab: 0.03, decouple: 0.08, col: [40, 40, 44], tip: 'Instrument drauf: entkoppelt Körperschall vom Boden.' },
+};
+
+// ---------- Instrumente ----------
+const INSTR = {
+  trompete:   { name: 'Trompete', icon: '🎺', couple: 0, desc: 'hohe Töne – Dämmstoffe wirken gut' },
+  schlagzeug: { name: 'Schlagzeug', icon: '🥁', couple: 0.55, desc: 'Schläge gehen als Körperschall in den Boden' },
+  subwoofer:  { name: 'Subwoofer', icon: '🔊', couple: 0.45, desc: 'tiefer Bass – geht durch fast alles' },
+};
+const VOL = [
+  { name: 'leise', icon: '🔈', amp: 0.45, rate: 0.5 },
+  { name: 'normal', icon: '🔉', amp: 0.7, rate: 1 },
+  { name: 'laut', icon: '🔊', amp: 1.0, rate: 1.5 },
+];
+
+// ---------- Nachbarn ----------
+// states: t = Text, thr = Schmerzgrenze in dB (Infinity = nicht da)
+const PEOPLE = {
+  yilmaz: { name: 'Herr Yilmaz', role: 'Nachtschicht', emoji: '👷', knock: 'ceiling',
+    states: { schlaf: { t: 'schläft nach der Nachtschicht', thr: 44 }, wach: { t: 'wach, guckt Fußball', thr: 62 } },
+    lines: ['Ich hatte NACHTSCHICHT!', 'Ruhe da oben, verdammt!', 'Ich ruf gleich die Hausverwaltung!'] },
+  mia: { name: 'Baby Mia', role: '7 Monate', emoji: '👶', knock: 'bell',
+    states: { schlaf: { t: 'schläft', thr: 40 }, mittag: { t: 'Mittagsschlaf', thr: 40 }, wach: { t: 'wach, brabbelt', thr: 56 } },
+    lines: ['UÄÄÄÄÄH! – „Sie haben sie GEWECKT!“', 'Mama klingelt: „Wir hatten sie gerade drüben!“', 'Papa: „Ist das Ihr Ernst?!“'] },
+  krause: { name: 'Frau Krause', role: 'Rentnerin, 87', emoji: '👵', knock: 'cane',
+    states: { wach: { t: 'strickt, Radio an', thr: 54 }, ruhe: { t: 'MITTAGSRUHE!', thr: 44 }, abend: { t: 'Tagesschau', thr: 48 } },
+    lines: ['Es ist MITTAGSRUHE, junger Mensch!', '*klopft mit dem Gehstock an die Decke*', 'Das steht in der Hausordnung!'] },
+  jonas: { name: 'Jonas', role: 'Student, Klausurphase', emoji: '🎓', knock: 'wall',
+    states: { schlaf: { t: 'pennt noch', thr: 46 }, lernen: { t: 'lernt für Thermo', thr: 48 }, zocken: { t: 'zockt mit Headset', thr: 66 } },
+    lines: ['Alter, ich hab morgen Klausur!', 'Bro. Echt jetzt?', '*hämmert gegen die Wand*'] },
+  brandt: { name: 'Dr. Brandt', role: 'Homeoffice', emoji: '🧐', knock: 'wall',
+    states: { call: { t: 'Videocall mit Singapur', thr: 48 }, wach: { t: 'Feierabend', thr: 60 }, weg: { t: 'Mittagspause außer Haus', thr: Infinity } },
+    lines: ['Ich bin im CALL mit dem VORSTAND!', 'Könnten Sie bitte – DANKE.', 'Das geht so nicht weiter, Herr Nachbar.'] },
+  kowalski: { name: 'Hausmeister Kowalski', role: 'Hausmeister', emoji: '🧹', knock: 'bell',
+    states: { dienst: { t: 'fegt das Treppenhaus', thr: 52 }, weg: { t: 'nicht im Haus', thr: Infinity } },
+    lines: ['Das gibt eine ABMAHNUNG!', 'Ich schreib das ins Protokoll.', 'Hausordnung § 4: Ruhezeiten!'] },
+  lea: { name: 'Lea', role: 'WG, liebt Techno', emoji: '🎧', knock: 'wall',
+    states: { schlaf: { t: 'schläft den Rausch aus', thr: 54 }, wach: { t: 'feiert innerlich mit', thr: 74 } },
+    lines: ['Geiler Bass! …aber ich schlaf noch.', 'Bitte erst ab Mittag!', '*klopft im Takt, aber genervt*'] },
+};
+
+// ---------- Level ----------
+// Karte: 40x25 Kacheln. ~ draußen  # Ziegel  = Holzbalkendecke  _ Beton  | Leichtbauwand
+// W Fenster  D Tür zu  d Tür offen  . fremde Wohnung/Treppenhaus  , deine Wohnung
+// P Instrument (in deiner Wohnung)  1-4 Nachbarn
+const LEVELS = [
+  {
+    name: 'Erste Töne', instr: 'trompete', goal: 150, budget: 60, items: ['teppich', 'schaum', 'vorhang'], tutorial: true,
+    story: 'Deine erste eigene Wohnung, 2. OG rechts. Nächste Woche ist die Aufnahmeprüfung an der Musikhochschule – du MUSST üben. Unter dir wohnt Herr Yilmaz, der nachts im Hafen arbeitet und vormittags schläft.',
+    tips: ['Altbau-Holzdielen leiten Schall gut nach unten. Ein Teppich hilft.', 'Ab 14 Uhr ist Herr Yilmaz wach – dann darfst du ruhig lauter.'],
+    nbs: [{ who: 'yilmaz', mark: '1', sched: [[8, 'schlaf'], [14, 'wach']], thr: { schlaf: 53, wach: 68 } }],
+    map: [
+      '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~',
+      '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~',
+      '~~####################################~~',
+      '~~#......#..............#,,,,,,,,,,,,#~~',
+      '~~W......#..............#,,,,,,,,,,,,W~~',
+      '~~W......#..............#,,,,,,,,,,,,W~~',
+      '~~#......D..............#,,,,,,,,,,,,#~~',
+      '~~#......D..............#,,,,,,,,,,,,#~~',
+      '~~#......D..............#,,,,,,P,,,,,#~~',
+      '~~#...===#==============#============#~~',
+      '~~#......#..............#............#~~',
+      '~~W......#..............#............W~~',
+      '~~W......#..............#............W~~',
+      '~~#......D..............#............#~~',
+      '~~#......D..............#.....1......#~~',
+      '~~#......D..............#............#~~',
+      '~~#...===#==============#============#~~',
+      '~~#......#..............#............#~~',
+      '~~W......#..............#............W~~',
+      '~~W......#..............#............W~~',
+      '~~#......D..............#............#~~',
+      '~~#......D..............#............#~~',
+      '~~#......D..............#............#~~',
+      '~~####################################~~',
+      '~~####################################~~',
+    ],
+  },
+  {
+    name: 'Wand an Wand', instr: 'trompete', goal: 520, budget: 100, items: ['teppich', 'schaum', 'vorhang', 'regal', 'matratze'],
+    story: 'Umgezogen ins 1. OG links. Hinter der Wohnungstrennwand wohnt eine junge Familie mit Baby Mia. Darunter: Frau Krause, die die Hausordnung auswendig kann. Deine Trompete steht dummerweise direkt an der Trennwand.',
+    tips: ['Zieh die Trompete mit ✋ weg von der Trennwand – und schließ die Zimmertür.', 'Ein Bücherregal vor der Trennwand macht sie dicker.', 'Mia schläft morgens, mittags und ab 19 Uhr. Frau Krause hält Mittagsruhe (13–15).'],
+    nbs: [
+      { who: 'mia', mark: '1', sched: [[8, 'schlaf'], [10, 'wach'], [13, 'mittag'], [16, 'wach'], [19, 'schlaf']], thr: { schlaf: 47, mittag: 47, wach: 61 } },
+      { who: 'krause', mark: '2', sched: [[8, 'wach'], [13, 'ruhe'], [15, 'wach'], [20, 'abend']], thr: { wach: 65, ruhe: 55, abend: 59 } },
+    ],
+    map: [
+      '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~',
+      '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~',
+      '~~####################################~~',
+      '~~#......#..............#............#~~',
+      '~~W......#..............#............W~~',
+      '~~W......#..............#............W~~',
+      '~~#......D..............#............#~~',
+      '~~#......D..............#............#~~',
+      '~~#......D..............#............#~~',
+      '~~#...===#==============#============#~~',
+      '~~#......#,,,,,,,|,,,,,,#............#~~',
+      '~~W......#,,,,,,,|,,,,,,#............W~~',
+      '~~W......#,,,,,,,|,,,,,,#............W~~',
+      '~~#......D,,,,,,,d,,,,,,#............#~~',
+      '~~#......D,,,,,,,d,,,,,,#.1..........#~~',
+      '~~#......D,,,,,,,d,,,,P,#............#~~',
+      '~~#...===#==============#============#~~',
+      '~~#......#..............#............#~~',
+      '~~W......#..............#............W~~',
+      '~~W......#..............#............W~~',
+      '~~#......D..............#............#~~',
+      '~~#......D...2..........#............#~~',
+      '~~#......D..............#............#~~',
+      '~~####################################~~',
+      '~~####################################~~',
+    ],
+  },
+  {
+    name: 'Holzdielen', instr: 'schlagzeug', goal: 400, budget: 140, items: ['teppich', 'podest', 'schaum', 'vorhang', 'regal', 'matratze'],
+    story: 'Das Schlagzeug ist da! Dachgeschoss links, direkt über Student Jonas (Klausurphase). Nebenan macht Dr. Brandt Homeoffice mit Videocalls. Jeder Schlag auf die Bassdrum geht als Körperschall direkt in die Balken.',
+    tips: ['Stell das Schlagzeug auf ein ⬛ Gummi-Podest – das entkoppelt vom Boden.', 'Dr. Brandt ist 12–13 Uhr außer Haus. Jonas zockt ab 16 Uhr mit Headset.', 'Snare und Becken sind hoch – Eierkarton hilft. Die Bassdrum braucht Masse.'],
+    nbs: [
+      { who: 'jonas', mark: '1', sched: [[8, 'schlaf'], [11, 'lernen'], [16, 'zocken']], thr: { schlaf: 54, lernen: 58, zocken: 70 } },
+      { who: 'brandt', mark: '2', sched: [[8, 'wach'], [9, 'call'], [12, 'weg'], [13, 'call'], [17, 'wach']], thr: { wach: 62, call: 54 } },
+    ],
+    map: [
+      '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~',
+      '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~',
+      '~~####################################~~',
+      '~~#......#,,,,,,|,,,,,,,#............#~~',
+      '~~W......#,,,,,,|,,,,,,,#............W~~',
+      '~~W......#,,,,,,|,,,,,,,#............W~~',
+      '~~#......D,,,,,,d,,,,,,,#............#~~',
+      '~~#......D,,,,,,d,,,,,,,#..2.........#~~',
+      '~~#......D,,,,,,d,,P,,,,#............#~~',
+      '~~#...===#==============#============#~~',
+      '~~#......#..............#............#~~',
+      '~~W......#..............#............W~~',
+      '~~W......#..............#............W~~',
+      '~~#......D..............#............#~~',
+      '~~#......D........1.....#............#~~',
+      '~~#......D..............#............#~~',
+      '~~#...===#==============#============#~~',
+      '~~#......#..............#............#~~',
+      '~~W......#..............#............W~~',
+      '~~W......#..............#............W~~',
+      '~~#......D..............#............#~~',
+      '~~#......D..............#............#~~',
+      '~~#......D..............#............#~~',
+      '~~####################################~~',
+      '~~####################################~~',
+    ],
+  },
+  {
+    name: 'Der Hausmeister', instr: 'schlagzeug', goal: 360, budget: 150, items: ['teppich', 'podest', 'schaum', 'vorhang', 'regal', 'matratze'],
+    story: 'Erdgeschoss links, direkt am Treppenhaus. Hausmeister Kowalski macht seine Runden – das offene Treppenhaus trägt jeden Schlag bis unters Dach. Über dir schläft Herr Yilmaz, nebenan Baby Mia.',
+    tips: ['Die Wohnungstür zum Treppenhaus ist dünn. Vorhang davor!', 'Kowalski wandert: EG, 1. OG, 2. OG – und macht 12–13 Mittag.', 'Decken leiten nach oben genauso wie nach unten: Eierkarton an die Decke.'],
+    nbs: [
+      { who: 'kowalski', mark: '1', sched: [[8, 'dienst', 5, 21], [10, 'dienst', 5, 14], [12, 'weg'], [13, 'dienst', 5, 21], [16, 'dienst', 5, 7], [18, 'weg']], thr: { dienst: 66 } },
+      { who: 'yilmaz', mark: '2', sched: [[8, 'schlaf'], [15, 'wach']], thr: { schlaf: 61, wach: 72 } },
+      { who: 'mia', mark: '3', sched: [[8, 'wach'], [12, 'mittag'], [15, 'wach'], [19, 'schlaf']], thr: { wach: 58, mittag: 48, schlaf: 48 } },
+    ],
+    map: [
+      '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~',
+      '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~',
+      '~~####################################~~',
+      '~~#......#..............#............#~~',
+      '~~W......#..............#............W~~',
+      '~~W......#..............#............W~~',
+      '~~#......D..............#............#~~',
+      '~~#......D..............#............#~~',
+      '~~#......D..............#............#~~',
+      '~~#...===#==============#============#~~',
+      '~~#......#..............#............#~~',
+      '~~W......#..............#............W~~',
+      '~~W......#..............#............W~~',
+      '~~#......D..............#............#~~',
+      '~~#......D.....2........#............#~~',
+      '~~#......D..............#............#~~',
+      '~~#...===#==============#============#~~',
+      '~~#......#,,,,,,,,|,,,,,#............#~~',
+      '~~W......#,,,,,,,,|,,,,,#............W~~',
+      '~~W......#,,,,,,,,|,,,,,#............W~~',
+      '~~#......D,,,,,,,,d,,,,,#............#~~',
+      '~~#..1...D,,,,,,,,d,,,,,#..3.........#~~',
+      '~~#......D,,P,,,,,d,,,,,#............#~~',
+      '~~####################################~~',
+      '~~####################################~~',
+    ],
+  },
+  {
+    name: 'Bass-Party', instr: 'subwoofer', goal: 380, budget: 170, items: ['teppich', 'podest', 'schaum', 'vorhang', 'regal', 'matratze'],
+    story: 'Du legst heute Abend im Club auf und musst dein Set mit Subwoofer durchhören. 1. OG rechts. Bass ist gemein: lange Wellen gehen durch Wände, Eierkarton lacht darüber. Über dir WG-Lea, unter dir Herr Yilmaz, nebenan Frau Krause.',
+    tips: ['Tiefe Töne kümmern sich kaum um Schaumstoff – nur Masse, Abstand und Timing helfen.', 'Matratzen und Bücherregale schlucken noch am meisten Bass.', 'Lea schläft bis Mittag, Yilmaz bis 15 Uhr, Krause hält Mittagsruhe.'],
+    nbs: [
+      { who: 'lea', mark: '1', sched: [[8, 'schlaf'], [12, 'wach']], thr: { schlaf: 70, wach: 84 } },
+      { who: 'yilmaz', mark: '2', sched: [[8, 'schlaf'], [15, 'wach']], thr: { schlaf: 70, wach: 82 } },
+      { who: 'krause', mark: '3', sched: [[8, 'wach'], [13, 'ruhe'], [15, 'wach'], [20, 'abend']], thr: { wach: 72, ruhe: 64, abend: 68 } },
+    ],
+    map: [
+      '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~',
+      '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~',
+      '~~####################################~~',
+      '~~#......#..............#............#~~',
+      '~~W......#..............#............W~~',
+      '~~W......#..............#............W~~',
+      '~~#......D..............#............#~~',
+      '~~#......D..............#.....1......#~~',
+      '~~#......D..............#............#~~',
+      '~~#...===#==============#============#~~',
+      '~~#......#..............#,,,,,|,,,,,,#~~',
+      '~~W......#..............#,,,,,|,,,,,,W~~',
+      '~~W......#..............#,,,,,|,,,,,,W~~',
+      '~~#......D..............#,,,,,d,,,,,,#~~',
+      '~~#......D...........3..#,,,,,d,,,,,,#~~',
+      '~~#......D..............#,,,,,d,,,P,,#~~',
+      '~~#...===#==============#============#~~',
+      '~~#......#..............#............#~~',
+      '~~W......#..............#............W~~',
+      '~~W......#..............#............W~~',
+      '~~#......D..............#............#~~',
+      '~~#......D..............#.....2......#~~',
+      '~~#......D..............#............#~~',
+      '~~####################################~~',
+      '~~####################################~~',
+    ],
+  },
+  {
+    name: 'Hausversammlung', instr: 'schlagzeug', goal: 450, budget: 200, items: ['teppich', 'podest', 'schaum', 'vorhang', 'regal', 'matratze'],
+    story: 'Mitten im Haus, 1. OG links. Über dir Baby Mia, unter dir Frau Krause, nebenan Dr. Brandt, im Treppenhaus Kowalski. Am Freitag ist Hausversammlung – und du bist Tagesordnungspunkt 1. Zeig, dass es auch leise geht.',
+    tips: ['Schall sucht sich den schwächsten Weg: Türen, Dielen, Treppenhaus.', 'Plane mit den Zeitplänen: Wann ist wer weg oder wach?', 'Leise spielen zählt halb, kostet aber fast 7 dB weniger.'],
+    nbs: [
+      { who: 'mia', mark: '1', sched: [[8, 'schlaf'], [10, 'wach'], [13, 'mittag'], [16, 'wach'], [19, 'schlaf']], thr: { schlaf: 62, mittag: 62, wach: 72 } },
+      { who: 'krause', mark: '2', sched: [[8, 'wach'], [13, 'ruhe'], [15, 'wach'], [20, 'abend']], thr: { wach: 70, ruhe: 60, abend: 64 } },
+      { who: 'brandt', mark: '3', sched: [[8, 'wach'], [9, 'call'], [12, 'weg'], [13, 'call'], [17, 'wach']], thr: { wach: 64, call: 56 } },
+      { who: 'kowalski', mark: '4', sched: [[8, 'dienst', 5, 14], [11, 'dienst', 5, 21], [12, 'weg'], [14, 'dienst', 5, 7], [17, 'dienst', 5, 14], [18, 'weg']], thr: { dienst: 62 } },
+    ],
+    map: [
+      '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~',
+      '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~',
+      '~~####################################~~',
+      '~~#......#..............#............#~~',
+      '~~W......#..............#............W~~',
+      '~~W......#..............#............W~~',
+      '~~#......D..............#............#~~',
+      '~~#......D........1.....#............#~~',
+      '~~#......D..............#............#~~',
+      '~~#...===#==============#============#~~',
+      '~~#......#,,,,,|,,,,,,,,#............#~~',
+      '~~W......#,,,,,|,,,,,,,,#............W~~',
+      '~~W......#,,,,,|,,,,,,,,#............W~~',
+      '~~#......D,,,,,d,,,,,,,,#............#~~',
+      '~~#.4....D,,,,,d,,,,,,,,#..3.........#~~',
+      '~~#......D,,,,,d,,,P,,,,#............#~~',
+      '~~#...===#==============#============#~~',
+      '~~#......#..............#............#~~',
+      '~~W......#..............#............W~~',
+      '~~W......#..............#............W~~',
+      '~~#......D..............#............#~~',
+      '~~#......D.......2......#............#~~',
+      '~~#......D..............#............#~~',
+      '~~####################################~~',
+      '~~####################################~~',
+    ],
+  },
+];
+
+// ---------- Zustand ----------
+const S = {
+  mode: 'menu', lvl: 0, L: null, tile: null, occ: null, items: [], inst: { tx: 0, ty: 0 }, doors: [], doorOf: null,
+  budget: 0, practice: 0, strikes: 0, minute: 480, speed: 1, vol: 1, playing: false, testOn: false,
+  tool: 'hand', rot: false, nbs: [], quality: 1, simMs: 0, frameMs: 0, step: 0, resets: 0, tutStep: 0, events: [],
+  hover: null, drag: null, shake: 0, flash: 0, pausedFrom: null, stats: null, moved: false,
+};
+const DAY_START = 480, DAY_END = 1320, MIN_PER_SEC = 5;
+
+// Wellenfelder
+let P = new Float32Array(N), Q = new Float32Array(N), R = new Float32Array(N);
+const KM = new Float32Array(N), AD = new Float32Array(N), NU = new Float32Array(N);
+const BR = new Uint8ClampedArray(N), BG = new Uint8ClampedArray(N), BB = new Uint8ClampedArray(N);
+const SOL = new Uint8Array(N), OUT = new Uint8Array(N);
+let srcCells = [], slabCells = [], slabGain = 0;
+
+// ---------- Karte laden ----------
+function tileAt(tx, ty) { return (tx < 0 || ty < 0 || tx >= TW || ty >= TH) ? '#' : S.tile[ty * TW + tx]; }
+function isSolidTile(tx, ty) { return SOLID_CH.includes(tileAt(tx, ty)); }
+function occAt(tx, ty) { return (tx < 0 || ty < 0 || tx >= TW || ty >= TH) ? -1 : S.occ[ty * TW + tx]; }
+function isPlayerFree(tx, ty) { return tileAt(tx, ty) === ',' && occAt(tx, ty) === -1 && !(S.inst.tx === tx && S.inst.ty === ty); }
+
+function loadLevel(i) {
+  const L = LEVELS[i];
+  S.lvl = i; S.L = L;
+  S.tile = new Array(TW * TH); S.occ = new Int16Array(TW * TH).fill(-1);
+  const marks = {};
+  if (L.map.length !== TH) console.warn('Kartenhöhe falsch', i);
+  for (let ty = 0; ty < TH; ty++) {
+    const row = L.map[ty];
+    if (row.length !== TW) console.warn('Kartenbreite falsch', i, ty, row.length);
+    for (let tx = 0; tx < TW; tx++) {
+      let c = row[tx] || '#';
+      if (c === 'P') { S.inst = { tx, ty }; c = ','; }
+      else if (c >= '1' && c <= '9') { marks[c] = { tx, ty }; c = '.'; }
+      S.tile[ty * TW + tx] = c;
+    }
+  }
+  // Türen gruppieren
+  S.doorOf = new Int16Array(TW * TH).fill(-1); S.doors = [];
+  for (let ty = 0; ty < TH; ty++) for (let tx = 0; tx < TW; tx++) {
+    const c = tileAt(tx, ty);
+    if ((c === 'D' || c === 'd') && S.doorOf[ty * TW + tx] < 0) {
+      const g = { tiles: [], open: c === 'd', mine: false };
+      const id = S.doors.length; S.doors.push(g);
+      const st = [[tx, ty]];
+      while (st.length) {
+        const [x, y] = st.pop(); const k = y * TW + x;
+        if (S.doorOf[k] >= 0) continue; const cc = tileAt(x, y); if (cc !== 'D' && cc !== 'd') continue;
+        S.doorOf[k] = id; g.tiles.push([x, y]);
+        st.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
+      }
+      g.mine = g.tiles.some(([x, y]) => tileAt(x - 1, y) === ',' || tileAt(x + 1, y) === ',');
+    }
+  }
+  S.items = []; S.budget = L.budget; S.practice = 0; S.strikes = 0; S.minute = DAY_START; S.speed = 1;
+  S.playing = false; S.testOn = false; S.tool = 'hand'; S.rot = false; S.events = []; S.shake = 0; S.flash = 0; S.moved = false;
+  S.stats = { maxDb: 0, playMin: 0 };
+  S.tutStep = L.tutorial ? 0 : -1;
+  S.nbs = L.nbs.map(n => {
+    const p = PEOPLE[n.who]; const m = marks[n.mark] || { tx: 5, ty: 5 };
+    const states = {}; for (const k in p.states) states[k] = { t: p.states[k].t, thr: n.thr && n.thr[k] != null ? n.thr[k] : p.states[k].thr };
+    return { who: n.who, p, states, sched: n.sched, home: m, tx: m.tx, ty: m.ty, dx: m.tx, dy: m.ty, ann: 0, ems: 0, acc: 0, db: 0, region: [], state: null, bubble: '', bubbleT: 0, knockT: 0, lastPos: '' };
+  });
+  S.nbs.forEach(updateNbState);
+  P.fill(0); Q.fill(0); R.fill(0);
+  rebuild();
+}
+
+function nbRegion(n) {
+  const cx = n.tx * CS + 2, cy = n.ty * CS + 2, r = 5, reg = [];
+  for (let y = cy - r; y <= cy + r; y++) for (let x = cx - r; x <= cx + r; x++) {
+    if (x < 1 || y < 1 || x >= W - 1 || y >= H - 1) continue;
+    if ((x - cx) * (x - cx) + (y - cy) * (y - cy) > r * r) continue;
+    const i = y * W + x; if (!SOL[i]) reg.push(i);
+  }
+  n.region = reg;
+}
+
+// ---------- Materialfelder aufbauen ----------
+function rebuild() {
+  const slabExtra = new Float32Array(TW * TH);
+  S.items.forEach(it => {
+    const d = ITEMS[it.type]; if (!d.slab) return;
+    for (let x = it.tx; x < it.tx + it.w; x++) { const y = it.ty + it.h; if (isSolidTile(x, y)) slabExtra[y * TW + x] += d.slab; }
+  });
+  for (let ty = 0; ty < TH; ty++) for (let tx = 0; tx < TW; tx++) {
+    const k = ty * TW + tx; let c = S.tile[k];
+    let mat, col;
+    const di = S.doorOf[k];
+    if (di >= 0) {
+      if (S.doors[di].open) { const side = tileAt(tx - 1, ty) === ',' || tileAt(tx + 1, ty) === ',' ? ',' : '.'; mat = MAT[side]; col = mat.col; }
+      else { mat = MAT.D; col = mat.col; }
+    } else { mat = MAT[c] || MAT['#']; col = mat.col; }
+    let m = mat.m, d = mat.d, nu = mat.nu, solid = mat.solid ? 1 : 0;
+    const oi = S.occ[k];
+    if (oi >= 0) { const it = ITEMS[S.items[oi].type]; m = it.m; d = it.d; nu = it.nu; col = it.col; solid = 0; }
+    d += slabExtra[k];
+    for (let cy = 0; cy < CS; cy++) for (let cx = 0; cx < CS; cx++) {
+      const x = tx * CS + cx, y = ty * CS + cy, i = y * W + x;
+      let dd = d;
+      OUT[i] = c === '~' ? 1 : 0;
+      if (c === '~') { // Schwamm-Rand: Schall verlässt das Haus
+        const e = Math.min(x, y, W - 1 - x, H - 1 - y);
+        dd = 0.01 + 0.16 * Math.pow(Math.max(0, 1 - e / 8), 2);
+      }
+      const km = C2 / m;
+      KM[i] = km; AD[i] = 1 - dd; SOL[i] = solid;
+      // Stabilität: s + 2v <= 4 pro Eigenwert -> nu <= (4 - 8 km) / 16
+      NU[i] = Math.min(nu, 0.7 * (4 - 8 * km) / 16);
+      // leichte Textur
+      const n = ((x * 73856093) ^ (y * 19349663)) & 7;
+      let r = col[0], g = col[1], b = col[2];
+      if (solid || oi >= 0) { r += n * 2 - 7; g += n * 2 - 7; b += n * 2 - 7; }
+      BR[i] = r; BG[i] = g; BB[i] = b;
+    }
+  }
+  // Quelle
+  const sx = S.inst.tx * CS + 1, sy = S.inst.ty * CS + 1;
+  srcCells = [sy * W + sx, sy * W + sx + 1, (sy + 1) * W + sx, (sy + 1) * W + sx + 1];
+  // Körperschall: welche Bodenzellen bekommt das Instrument ab?
+  slabCells = []; slabGain = 0;
+  const ins = INSTR[S.L.instr];
+  if (ins.couple > 0) {
+    let f = 1, y = S.inst.ty + 1, x = S.inst.tx;
+    while (y < TH) {
+      const oi = occAt(x, y);
+      if (oi >= 0) { f *= ITEMS[S.items[oi].type].decouple || 0.5; y++; continue; }
+      if (isSolidTile(x, y)) {
+        for (let cx = -1; cx < CS + 1; cx++) for (let cy = 0; cy < 2; cy++) slabCells.push((y * CS + cy) * W + x * CS + cx);
+        slabGain = ins.couple * f; break;
+      }
+      break;
+    }
+  }
+  S.nbs.forEach(nbRegion);
+  staticDirty = true;
+}
+
+// ---------- Wellen-Simulation ----------
+let srcVal = 0; // aktueller Quellwert
+const pulses = []; // {kind, t0, w, amp, len}
+let notePeriod = 16, noteEnv = 0, noteTarget = 0, phase = 0, subPhase = 0, subEnv = 0;
+
+function sourceSample() {
+  const st = S.step; let s = 0;
+  const instr = S.L.instr;
+  if (instr === 'trompete') {
+    noteEnv += (noteTarget - noteEnv) * 0.06;
+    phase += 2 * Math.PI / notePeriod;
+    if (phase > 1e4) phase -= 2 * Math.PI * Math.floor(phase / (2 * Math.PI));
+    s = noteEnv * (Math.sin(phase) + 0.25 * Math.sin(2 * phase));
+  } else if (instr === 'subwoofer') {
+    subEnv += (noteTarget - subEnv) * 0.02;
+    subPhase += 2 * Math.PI / 46;
+    if (subPhase > 1e4) subPhase -= 2 * Math.PI * Math.floor(subPhase / (2 * Math.PI));
+    s = subEnv * 1.1 * Math.sin(subPhase);
+  }
+  for (let k = pulses.length - 1; k >= 0; k--) {
+    const pu = pulses[k]; const t = st - pu.t0;
+    if (pu.kind === 'kick') { // Ricker-artiger tiefer Puls
+      const u = t / pu.w; s += pu.amp * (1 - 2 * u * u) * Math.exp(-u * u);
+      if (t > 4 * pu.w) pulses.splice(k, 1);
+    } else { // Rauschen (Snare/Hihat) – hochfrequent
+      if (t >= 0) s += pu.amp * (Math.random() * 2 - 1) * Math.exp(-t / (pu.len * 0.4));
+      if (t > pu.len) pulses.splice(k, 1);
+    }
+  }
+  return s;
+}
+
+function simStep(meas) {
+  const p = P, q = Q, r = R;
+  for (let y = 1; y < H - 1; y++) {
+    let i = y * W + 1;
+    for (let x = 1; x < W - 1; x++, i++) {
+      const pc = p[i];
+      const lap = p[i - 1] + p[i + 1] + p[i - W] + p[i + W] - 4 * pc;
+      const v = pc - q[i];
+      let nv = AD[i] * v + KM[i] * lap;
+      const nu = NU[i];
+      if (nu !== 0) nv += nu * ((p[i - 1] - q[i - 1]) + (p[i + 1] - q[i + 1]) + (p[i - W] - q[i - W]) + (p[i + W] - q[i + W]) - 4 * v);
+      r[i] = pc + nv;
+    }
+  }
+  // Quelle einspeisen
+  if (emitting()) {
+    const s = sourceSample() * VOL[S.vol].amp * 0.5;
+    srcVal = s;
+    for (let k = 0; k < 4; k++) r[srcCells[k]] += s * 0.42;
+    if (slabGain > 0) { const g = s * slabGain * 0.05; for (let k = 0; k < slabCells.length; k++) r[slabCells[k]] += g; }
+  } else { srcVal = 0; noteEnv *= 0.9; subEnv *= 0.9; }
+  Q = p; P = r; R = q;
+  S.step++;
+  // Messung bei Nachbarn
+  if (meas) for (let k = 0; k < S.nbs.length; k++) {
+    const reg = S.nbs[k].region; let sum = 0;
+    for (let j = 0; j < reg.length; j++) { const v = P[reg[j]]; sum += v * v; }
+    S.nbs[k].acc += reg.length ? sum / reg.length : 0;
+  }
+}
+
+function emitting() { return (S.mode === 'plan' && S.testOn) || (S.mode === 'day' && S.playing) || S.forceEmit; }
+
+function checkStability() {
+  let bad = false, mx = 0;
+  for (let i = 0; i < N; i += 7) { const v = P[i]; if (!(v === v) || v > 1e4 || v < -1e4) { bad = true; break; } const a = Math.abs(v); if (a > mx) mx = a; }
+  if (bad) { P.fill(0); Q.fill(0); R.fill(0); S.resets++; console.warn('Wellenfeld zurückgesetzt'); }
+  return mx;
+}
+
+function toDb(ms) { return ms > 1e-14 ? 10 * Math.log10(ms) + DB_OFF : -40; }
+
+// ---------- Sequencer (Audio + Quellenereignisse) ----------
+const MEL = [[0,1],[2,1],[4,1],[5,1],[7,2],[7,2],[9,1],[9,1],[9,1],[9,1],[7,4],[9,1],[9,1],[9,1],[9,1],[7,4],[5,1],[5,1],[5,1],[5,1],[4,2],[4,2],[2,1],[2,1],[2,1],[2,1],[0,4],[null,2]];
+const DRUM = 'K.H.S.H.KKH.S.HH';
+const seq = { t: 0, idx: 0, next: 0 };
+function seqReset() { seq.t = 0; seq.idx = 0; seq.next = 0; noteTarget = 0; }
+function seqUpdate(dt) {
+  if (!emitting()) { noteTarget = 0; seq.t = 0; seq.next = 0; return; }
+  seq.t += dt;
+  const instr = S.L.instr, v = VOL[S.vol].amp;
+  let guard = 0;
+  while (seq.t >= seq.next && guard++ < 8) {
+    if (instr === 'trompete') {
+      const [semi, len] = MEL[seq.idx % MEL.length]; seq.idx++;
+      const dur = len * 0.3;
+      if (semi === null) { noteTarget = 0; }
+      else {
+        let f = 293.66 * Math.pow(2, semi / 12);
+        const squeak = Math.random() < 0.05;
+        if (squeak) f *= 1.5;
+        noteTarget = 1; notePeriod = 20 * 293.66 / f;
+        Snd.trumpet(f, dur * 0.92, v, squeak);
+        S.noteOff = seq.next + dur * 0.92;
+      }
+      seq.next += dur;
+    } else if (instr === 'schlagzeug') {
+      const c = DRUM[seq.idx % DRUM.length]; seq.idx++;
+      if (c === 'K') { pulses.push({ kind: 'kick', t0: S.step + 18, w: 6, amp: 3.2 }); Snd.kick(v); }
+      else if (c === 'S') { pulses.push({ kind: 'noise', t0: S.step, len: 26, amp: 1.5 }); pulses.push({ kind: 'kick', t0: S.step + 10, w: 3, amp: 1.0 }); Snd.snare(v); }
+      else if (c === 'H') { pulses.push({ kind: 'noise', t0: S.step, len: 8, amp: 0.6 }); Snd.hat(v); }
+      seq.next += 0.13;
+    } else { // subwoofer: 4 Achtel pro Beat
+      const k = seq.idx % 8; seq.idx++;
+      if (k % 2 === 0) { pulses.push({ kind: 'kick', t0: S.step + 24, w: 9, amp: 2.6 }); Snd.kick(v * 1.2); noteTarget = 0.35; }
+      else { noteTarget = 1; Snd.sub(k === 7 ? 49 : 41.2, 0.22, v); Snd.hat(v * 0.6); }
+      seq.next += 0.242;
+    }
+  }
+  if (instr === 'trompete' && S.noteOff && seq.t > S.noteOff) { noteTarget = 0; S.noteOff = 0; }
+}
+
+// ---------- Audio ----------
+const Snd = {
+  ctx() { if (ArcadeCore.isMuted()) return null; const c = ArcadeCore.getAudioContext(); return c && c.state !== 'closed' ? c : null; },
+  bus(ctx) { if (!this._bus || this._bus.context !== ctx) { this._bus = ctx.createGain(); this._bus.gain.value = 0.55; this._bus.connect(ctx.destination); } return this._bus; },
+  nbuf(ctx) { if (!this._nb || this._nb.sampleRate !== ctx.sampleRate) { const n = ctx.sampleRate * 0.6 | 0; const b = ctx.createBuffer(1, n, ctx.sampleRate); const d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; this._nb = b; } return this._nb; },
+  trumpet(f, dur, v, squeak) {
+    const ctx = this.ctx(); if (!ctx) return;
+    try {
+      const t = ctx.currentTime, out = this.bus(ctx);
+      const g = ctx.createGain(), lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass'; lp.frequency.setValueAtTime(900, t); lp.frequency.linearRampToValueAtTime(squeak ? 4200 : 2600, t + 0.05); lp.Q.value = 3;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.16 * v, t + 0.04); g.gain.setValueAtTime(0.14 * v, t + Math.max(0.05, dur - 0.06)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      const o1 = ctx.createOscillator(), o2 = ctx.createOscillator(), lfo = ctx.createOscillator(), lg = ctx.createGain();
+      o1.type = 'sawtooth'; o2.type = 'square'; o1.frequency.value = f; o2.frequency.value = f * 1.003;
+      lfo.frequency.value = 5.5; lg.gain.value = f * 0.008; lfo.connect(lg); lg.connect(o1.frequency); lg.connect(o2.frequency);
+      const g2 = ctx.createGain(); g2.gain.value = 0.4; o2.connect(g2); g2.connect(lp); o1.connect(lp); lp.connect(g); g.connect(out);
+      [o1, o2, lfo].forEach(o => { o.start(t); o.stop(t + dur + 0.02); });
+    } catch (e) {}
+  },
+  kick(v) {
+    const ctx = this.ctx(); if (!ctx) return;
+    try {
+      const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'sine'; o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.18);
+      g.gain.setValueAtTime(0.5 * v, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+      o.connect(g); g.connect(this.bus(ctx)); o.start(t); o.stop(t + 0.3);
+    } catch (e) {}
+  },
+  noise(dur, gain, type, freq, q = 1, when = 0) {
+    const ctx = this.ctx(); if (!ctx) return;
+    try {
+      const t = ctx.currentTime + when, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+      s.buffer = this.nbuf(ctx); f.type = type; f.frequency.value = freq; f.Q.value = q;
+      g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      s.connect(f); f.connect(g); g.connect(this.bus(ctx)); s.start(t, Math.random() * 0.3); s.stop(t + dur + 0.02);
+    } catch (e) {}
+  },
+  snare(v) { this.noise(0.16, 0.32 * v, 'highpass', 1400); this.tone(190, 0.09, 'triangle', 0.18 * v); },
+  hat(v) { this.noise(0.045, 0.12 * v, 'highpass', 7000); },
+  sub(f, dur, v) { this.tone(f, dur, 'sine', 0.55 * v); this.tone(f * 2, dur, 'triangle', 0.12 * v); },
+  tone(f, dur, type, gain, when = 0, slide = 0) {
+    const ctx = this.ctx(); if (!ctx) return;
+    try {
+      const t = ctx.currentTime + when, o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = type; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + dur);
+      g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      o.connect(g); g.connect(this.bus(ctx)); o.start(t); o.stop(t + dur + 0.02);
+    } catch (e) {}
+  },
+  knock(n = 3, hard = 1) { for (let i = 0; i < n; i++) { this.tone(95, 0.12, 'sine', 0.5 * hard, i * 0.22, 55); this.noise(0.07, 0.25 * hard, 'lowpass', 600, 1, i * 0.22); } },
+  bell() { this.tone(659, 0.5, 'sine', 0.22); this.tone(523, 0.7, 'sine', 0.22, 0.45); },
+  cry() { for (let i = 0; i < 3; i++) { this.tone(520, 0.45, 'sawtooth', 0.06, i * 0.5, 380); } },
+  click() { this.tone(1200, 0.03, 'square', 0.04); },
+  place() { ArcadeCore.pop(0.8); },
+};
+
+// ---------- Nachbar-Logik ----------
+function curSched(n, minute) {
+  const h = minute / 60; let cur = n.sched[0];
+  for (const e of n.sched) if (h >= e[0]) cur = e;
+  return cur;
+}
+function updateNbState(n) {
+  const e = curSched(n, S.minute); const st = n.states[e[1]];
+  n.state = e[1]; n.st = st;
+  const tx = e[2] != null ? e[2] : n.home.tx, ty = e[3] != null ? e[3] : n.home.ty;
+  const key = tx + ',' + ty;
+  if (key !== n.lastPos) { n.tx = tx; n.ty = ty; n.lastPos = key; if (S.tile) nbRegion(n); n.ems *= 0.3; }
+}
+function floorName(ty) { return ty <= 9 ? '2. OG' : ty <= 16 ? '1. OG' : 'EG'; }
+function thrCol(thr, n) {
+  if (thr === Infinity) return '#4a4652';
+  const v = Object.values(n.states).map(s => s.thr).filter(t => t !== Infinity && n.sched.some(e => n.states[e[1]].thr === t));
+  const lo = Math.min(...v), hi = Math.max(...v);
+  return hi - lo < 1 ? '#d68a1c' : thr <= lo + 0.5 ? '#c0392b' : thr >= hi - 0.5 ? '#3f8f4c' : '#d68a1c';
+}
+
+function complain(n) {
+  S.strikes++; S.shake = 8; S.flash = 1;
+  n.ann = 0.3; n.bubble = pick(n.p.lines); n.bubbleT = 4.5; n.knockT = 1.2;
+  if (n.p.knock === 'bell') Snd.bell(); else Snd.knock(n.p.knock === 'cane' ? 4 : 3, 1);
+  if (n.who === 'mia') setTimeout(() => Snd.cry(), 700);
+  toast(`📮 Beschwerde von ${n.p.name}! (${S.strikes}/3)`, 'bad');
+  renderStrikes();
+  if (S.strikes >= 3) setTimeout(() => endLevel(false, 'kuendigung'), 900);
+}
+
+// ---------- Platzierung ----------
+function shapeOf(type, rot) { const d = ITEMS[type]; return rot && d.rot ? { w: d.h, h: d.w } : { w: d.w, h: d.h }; }
+function canPlace(type, tx, ty, rot) {
+  const d = ITEMS[type], { w, h } = shapeOf(type, rot);
+  if (S.budget < d.cost) return { ok: false, msg: 'Zu wenig Budget' };
+  let lift = false;
+  for (let y = ty; y < ty + h; y++) for (let x = tx; x < tx + w; x++) {
+    if (tileAt(x, y) !== ',') return { ok: false, msg: 'Nur in deiner Wohnung' };
+    if (occAt(x, y) >= 0) return { ok: false, msg: 'Da steht schon was' };
+    if (S.inst.tx === x && S.inst.ty === y) {
+      if (h === 1 && d.need === 'floor' && isPlayerFree(x, y - 1)) lift = true; else return { ok: false, msg: 'Instrument im Weg' };
+    }
+  }
+  if (d.need === 'floor') { for (let x = tx; x < tx + w; x++) if (!isSolidTile(x, ty + h)) return { ok: false, msg: 'Muss auf dem Boden stehen' }; }
+  else if (d.need === 'ceil') { for (let x = tx; x < tx + w; x++) if (!isSolidTile(x, ty - 1)) return { ok: false, msg: 'Muss an der Decke hängen' }; }
+  else if (d.need === 'wall') {
+    let touch = false;
+    for (let y = ty; y < ty + h; y++) for (let x = tx; x < tx + w; x++) if (isSolidTile(x - 1, y) || isSolidTile(x + 1, y) || isSolidTile(x, y - 1) || isSolidTile(x, y + 1)) touch = true;
+    if (!touch) return { ok: false, msg: 'Muss an Wand oder Decke' };
+  }
+  return { ok: true, lift };
+}
+function placeItem(type, tx, ty, rot = S.rot) {
+  const c = canPlace(type, tx, ty, rot); if (!c.ok) return c;
+  const { w, h } = shapeOf(type, rot);
+  if (c.lift) S.inst.ty -= 1;
+  const it = { type, tx, ty, w, h }; S.items.push(it);
+  reindexOcc(); S.budget -= ITEMS[type].cost;
+  rebuild(); Snd.place(); renderTop();
+  return c;
+}
+function removeItemAt(tx, ty) {
+  const oi = occAt(tx, ty); if (oi < 0) return false;
+  const it = S.items[oi]; S.items.splice(oi, 1); reindexOcc();
+  S.budget += ITEMS[it.type].cost; settleInstrument(); rebuild(); Snd.click(); renderTop();
+  return true;
+}
+function reindexOcc() { S.occ.fill(-1); S.items.forEach((it, i) => { for (let y = it.ty; y < it.ty + it.h; y++) for (let x = it.tx; x < it.tx + it.w; x++) S.occ[y * TW + x] = i; }); }
+function supported(tx, ty) { return isSolidTile(tx, ty + 1) || occAt(tx, ty + 1) >= 0; }
+function settleInstrument() { let g = 0; while (!supported(S.inst.tx, S.inst.ty) && isPlayerFree(S.inst.tx, S.inst.ty + 1) && g++ < 30) S.inst.ty++; }
+function canMoveInst(tx, ty) { return tileAt(tx, ty) === ',' && occAt(tx, ty) < 0 && supported(tx, ty); }
+function moveInst(tx, ty) { if (!canMoveInst(tx, ty)) return false; S.inst = { tx, ty }; S.moved = true; rebuild(); Snd.click(); return true; }
+function toggleDoor(id) {
+  const d = S.doors[id]; if (!d || !d.mine) return false;
+  d.open = !d.open; rebuild(); Snd.tone(d.open ? 300 : 180, 0.12, 'triangle', 0.15, 0, d.open ? 420 : 110);
+  toast(d.open ? '🚪 Tür geöffnet' : '🚪 Tür geschlossen'); return true;
+}
+
+// ---------- Canvas & Darstellung ----------
+const cv = $('cv'), ctx = cv.getContext('2d');
+const off = document.createElement('canvas'); off.width = W; off.height = H;
+const octx = off.getContext('2d'); const img = octx.createImageData(W, H);
+const stat = document.createElement('canvas'); const sctx = stat.getContext('2d');
+let scale = 4, dpr = 1, staticDirty = true;
+
+function resize() {
+  const st = $('stage'); const mobile = innerWidth <= 820;
+  let aw = st.clientWidth - 12, ah = st.clientHeight - 12;
+  if (mobile) { aw = innerWidth - 8; ah = Math.min(innerHeight * 0.5, aw * H / W); }
+  scale = Math.max(1.5, Math.min(aw / W, ah / H));
+  dpr = Math.min(2, devicePixelRatio || 1);
+  const cw = Math.floor(W * scale), ch = Math.floor(H * scale);
+  cv.style.width = cw + 'px'; cv.style.height = ch + 'px';
+  cv.width = Math.floor(cw * dpr); cv.height = Math.floor(ch * dpr);
+  stat.width = cv.width; stat.height = cv.height;
+  staticDirty = true;
+}
+
+function skyColor() {
+  const h = S.minute / 60;
+  const keys = [[6, [40, 50, 90]], [9, [110, 160, 210]], [16, [120, 170, 215]], [19, [210, 120, 80]], [21, [50, 40, 80]], [23, [14, 16, 34]]];
+  let a = keys[0], b = keys[keys.length - 1];
+  for (let i = 0; i < keys.length - 1; i++) if (h >= keys[i][0] && h <= keys[i + 1][0]) { a = keys[i]; b = keys[i + 1]; break; }
+  const t = b[0] === a[0] ? 0 : clamp((h - a[0]) / (b[0] - a[0]), 0, 1);
+  return a[1].map((v, i) => v + (b[1][i] - v) * t);
+}
+
+function drawField() {
+  const d = img.data, p = P, sky = skyColor();
+  const sr = sky[0] * 0.55, sg = sky[1] * 0.55, sb = sky[2] * 0.55;
+  for (let i = 0, j = 0; i < N; i++, j += 4) {
+    let r, g, b;
+    if (OUT[i]) { r = sr; g = sg; b = sb; } else { r = BR[i]; g = BG[i]; b = BB[i]; }
+    const v = p[i];
+    let k = Math.log(1 + (v < 0 ? -v : v) * VIS_GAIN) * VIS_NORM; if (k > 1) k = 1;
+    if (SOL[i]) k *= 0.55;
+    if (k > 0.01) {
+      const ik = 1 - k * 0.88;
+      if (v > 0) { r = r * ik + 255 * k; g = g * ik + 168 * k; b = b * ik + 60 * k; }
+      else { r = r * ik + 70 * k; g = g * ik + 160 * k; b = b * ik + 255 * k; }
+    }
+    d[j] = r; d[j + 1] = g; d[j + 2] = b; d[j + 3] = 255;
+  }
+  octx.putImageData(img, 0, 0);
+}
+
+function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+
+function drawStatic() {
+  const c = sctx, s = scale * dpr, T = CS * s;
+  c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, stat.width, stat.height);
+  c.lineWidth = Math.max(1, s * 0.25);
+  for (let ty = 0; ty < TH; ty++) for (let tx = 0; tx < TW; tx++) {
+    const ch = tileAt(tx, ty), x = tx * T, y = ty * T, k = ty * TW + tx;
+    if (S.occ[k] >= 0) continue;
+    if (ch === '#') {
+      c.strokeStyle = 'rgba(20,8,4,.35)'; c.beginPath();
+      c.moveTo(x, y + T / 2); c.lineTo(x + T, y + T / 2); c.moveTo(x, y + T); c.lineTo(x + T, y + T);
+      const o = (ty % 2) * T / 2; c.moveTo(x + o + T / 4, y); c.lineTo(x + o + T / 4, y + T / 2); c.moveTo(x + (o + T * 0.75) % T, y + T / 2); c.lineTo(x + (o + T * 0.75) % T, y + T);
+      c.stroke();
+    } else if (ch === '=') {
+      c.strokeStyle = 'rgba(40,20,5,.4)'; c.beginPath();
+      c.moveTo(x, y + T * 0.3); c.lineTo(x + T, y + T * 0.3); c.moveTo(x, y + T * 0.85); c.lineTo(x + T, y + T * 0.85);
+      if (tx % 3 === 0) { c.moveTo(x + T / 2, y + T * 0.3); c.lineTo(x + T / 2, y + T * 0.85); }
+      c.stroke();
+    } else if (ch === 'W') {
+      c.strokeStyle = 'rgba(220,240,255,.45)'; c.strokeRect(x + T * 0.2, y + 1, T * 0.6, T - 2);
+      c.beginPath(); c.moveTo(x + T * 0.5, y); c.lineTo(x + T * 0.5, y + T); c.stroke();
+    } else if (ch === '|') {
+      c.strokeStyle = 'rgba(60,50,40,.35)'; c.beginPath(); c.moveTo(x + T / 2, y); c.lineTo(x + T / 2, y + T); c.stroke();
+    }
+  }
+  // Türen
+  S.doors.forEach(d => {
+    let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1; d.tiles.forEach(([x, y]) => { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); });
+    const x = x0 * T, y = y0 * T, w = (x1 - x0 + 1) * T, h = (y1 - y0 + 1) * T;
+    if (!d.open) {
+      c.fillStyle = 'rgba(0,0,0,.15)'; c.fillRect(x + w * 0.12, y + 2, w * 0.76, h - 2);
+      c.strokeStyle = 'rgba(30,15,5,.6)'; c.strokeRect(x + w * 0.12, y + 2, w * 0.76, h - 2);
+      c.fillStyle = '#e8c070'; c.beginPath(); c.arc(x + w * 0.72, y + h * 0.55, Math.max(1.5, s * 0.5), 0, 7); c.fill();
+    } else {
+      c.setLineDash([s, s]); c.strokeStyle = 'rgba(255,230,180,.45)'; c.strokeRect(x + 1, y + 1, w - 2, h - 2); c.setLineDash([]);
+    }
+    if (d.mine) { c.strokeStyle = 'rgba(255,179,71,.85)'; c.lineWidth = Math.max(1, s * 0.35); c.strokeRect(x, y, w, h); c.lineWidth = Math.max(1, s * 0.25); }
+  });
+  // Treppe (Deko)
+  c.strokeStyle = 'rgba(200,190,170,.18)'; c.lineWidth = Math.max(1, s * 0.5);
+  for (const fy of [9, 16, 23]) { c.beginPath(); c.moveTo(3 * T, fy * T); c.lineTo(6 * T, (fy - 6) * T + T * 0.2); c.stroke(); }
+  // Gegenstände
+  c.lineWidth = Math.max(1, s * 0.25);
+  S.items.forEach(it => drawItem(c, it, T, s, 1));
+  // Etagen-Beschriftung + deine Wohnung
+  c.font = `700 ${Math.max(9, T * 0.42)}px system-ui,sans-serif`; c.textAlign = 'left'; c.textBaseline = 'top';
+  const fl = [['2. OG', 3], ['1. OG', 10], ['EG', 17]];
+  fl.forEach(([t, ty]) => { c.fillStyle = 'rgba(255,255,255,.35)'; c.fillText(t, 3 * T + s, ty * T + s); });
+  let mx = 99, my = 99; for (let ty = 0; ty < TH; ty++) for (let tx = 0; tx < TW; tx++) if (tileAt(tx, ty) === ',') { if (ty < my || (ty === my && tx < mx)) { mx = tx; my = ty; } }
+  const lw = c.measureText('★ Deine Wohnung').width; c.fillStyle = 'rgba(15,10,6,.7)'; rr(c, mx * T + s * 0.4, my * T + s * 0.5, lw + s * 1.2, Math.max(9, T * 0.42) + s, s * 0.6); c.fill();
+  c.fillStyle = '#ffc070'; c.fillText('★ Deine Wohnung', mx * T + s, my * T + s);
+}
+
+function drawItem(c, it, T, s, alpha) {
+  const d = ITEMS[it.type], x = it.tx * T, y = it.ty * T, w = it.w * T, h = it.h * T;
+  c.globalAlpha = alpha;
+  const col = `rgb(${d.col[0]},${d.col[1]},${d.col[2]})`;
+  if (it.type === 'teppich') {
+    const ty0 = y + h * 0.42, th = h * 0.58;
+    c.fillStyle = col; c.fillRect(x, ty0, w, th);
+    c.strokeStyle = '#e8b04a'; c.lineWidth = Math.max(1, s * 0.4); c.strokeRect(x + s * 0.6, ty0 + s * 0.5, w - s * 1.2, th - s * 1);
+    c.fillStyle = '#2f5d8a'; for (let i = 1; i < it.w * 2; i++) { c.beginPath(); c.moveTo(x + i * T / 2, ty0 + th * 0.25); c.lineTo(x + i * T / 2 + T * 0.12, ty0 + th * 0.5); c.lineTo(x + i * T / 2, ty0 + th * 0.75); c.lineTo(x + i * T / 2 - T * 0.12, ty0 + th * 0.5); c.fill(); }
+    c.fillStyle = '#f3d9a0'; for (let i = 0; i < th; i += s * 0.9) { c.fillRect(x - s * 0.6, ty0 + i, s * 0.6, s * 0.3); c.fillRect(x + w, ty0 + i, s * 0.6, s * 0.3); }
+    c.lineWidth = Math.max(1, s * 0.25);
+  } else if (it.type === 'regal') {
+    c.fillStyle = '#4a2e14'; c.fillRect(x + T * 0.05, y, w - T * 0.1, h);
+    const pal = ['#b33', '#36a', '#3a6', '#da3', '#839', '#eee', '#c63'];
+    for (let sy = 0; sy < it.h * 2; sy++) {
+      const yy = y + sy * T / 2; c.fillStyle = '#2a1808'; c.fillRect(x + T * 0.05, yy + T * 0.45, w - T * 0.1, T * 0.06);
+      for (let b = 0; b < 5; b++) { c.fillStyle = pal[(sy * 5 + b + it.tx) % pal.length]; c.fillRect(x + T * 0.12 + b * T * 0.15, yy + T * 0.08 + (b % 2) * T * 0.04, T * 0.12, T * 0.37 - (b % 2) * T * 0.04); }
+    }
+  } else if (it.type === 'schaum') {
+    c.fillStyle = '#8a7a58'; c.fillRect(x, y, w, h);
+    c.fillStyle = col; const r = T * 0.17;
+    for (let yy = y + r; yy < y + h; yy += r * 2.2) for (let xx = x + r; xx < x + w; xx += r * 2.2) { c.beginPath(); c.arc(xx, yy, r, 0, 7); c.fill(); }
+  } else if (it.type === 'vorhang') {
+    c.fillStyle = col; c.fillRect(x + T * 0.15, y, w - T * 0.3, h);
+    c.strokeStyle = 'rgba(0,0,0,.35)'; c.beginPath(); for (let i = 1; i < 4; i++) { c.moveTo(x + T * 0.15 + i * (w - T * 0.3) / 4, y); c.lineTo(x + T * 0.15 + i * (w - T * 0.3) / 4, y + h); } c.stroke();
+    c.fillStyle = '#c9a24a'; c.fillRect(x, y, w, T * 0.12);
+  } else if (it.type === 'matratze') {
+    rr(c, x + T * 0.08, y + T * 0.04, w - T * 0.16, h - T * 0.08, T * 0.18); c.fillStyle = col; c.fill();
+    c.strokeStyle = 'rgba(80,90,140,.5)'; c.beginPath();
+    if (it.h > it.w) for (let i = 1; i < it.h * 2; i++) { c.moveTo(x + T * 0.1, y + i * T / 2); c.lineTo(x + w - T * 0.1, y + i * T / 2); }
+    else for (let i = 1; i < it.w * 2; i++) { c.moveTo(x + i * T / 2, y + T * 0.1); c.lineTo(x + i * T / 2, y + h - T * 0.1); }
+    c.stroke();
+  } else if (it.type === 'podest') {
+    c.fillStyle = col; c.fillRect(x, y + h * 0.35, w, h * 0.65);
+    c.fillStyle = '#666'; for (let i = 0; i < it.w * 3; i++) c.fillRect(x + (i + 0.3) * T / 3, y + h * 0.85, T * 0.15, h * 0.15);
+  }
+  c.globalAlpha = 1;
+}
+
+function render(dtReal) {
+  drawField();
+  const s = scale * dpr, T = CS * s;
+  if (staticDirty) { drawStatic(); staticDirty = false; }
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  let ox = 0, oy = 0;
+  if (S.shake > 0) { ox = rand(-1, 1) * S.shake * dpr; oy = rand(-1, 1) * S.shake * dpr; }
+  ctx.translate(ox, oy);
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(off, 0, 0, cv.width, cv.height);
+  ctx.drawImage(stat, 0, 0);
+  // Instrument
+  const ins = INSTR[S.L.instr];
+  const ix = (S.inst.tx + 0.5) * T, iy = (S.inst.ty + 0.5) * T;
+  if (emitting()) {
+    const a = clamp(Math.abs(srcVal) * 3, 0, 1);
+    const gr = ctx.createRadialGradient(ix, iy, 0, ix, iy, T * 1.3); gr.addColorStop(0, `rgba(255,200,90,${0.35 + 0.4 * a})`); gr.addColorStop(1, 'rgba(255,200,90,0)');
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(ix, iy, T * 1.3, 0, 7); ctx.fill();
+  }
+  ctx.font = `${T * 0.95}px system-ui,"Apple Color Emoji","Segoe UI Emoji",sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  if (!(S.drag && S.drag.kind === 'inst')) {
+    ctx.fillStyle = 'rgba(20,14,10,.75)'; ctx.beginPath(); ctx.arc(ix, iy, T * 0.6, 0, 7); ctx.fill();
+    ctx.strokeStyle = emitting() ? '#ffd27a' : 'rgba(255,210,122,.5)'; ctx.lineWidth = Math.max(1.5, s * 0.4); ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.fillText(ins.icon, ix, iy + T * 0.05);
+  }
+  // Nachbarn
+  S.nbs.forEach(n => {
+    const away = n.st.thr === Infinity;
+    if (n.dx !== n.tx || n.dy !== n.ty) { n.dx += (n.tx - n.dx) * Math.min(1, dtReal * 3); n.dy += (n.ty - n.dy) * Math.min(1, dtReal * 3); if (Math.abs(n.dx - n.tx) < 0.02 && Math.abs(n.dy - n.ty) < 0.02) { n.dx = n.tx; n.dy = n.ty; } }
+    const x = (n.dx + 0.5) * T, y = (n.dy + 0.5) * T;
+    ctx.globalAlpha = away ? 0.3 : 1;
+    // Ohr-Radius
+    const over = !away && n.db > n.st.thr;
+    ctx.strokeStyle = over ? 'rgba(255,90,90,.8)' : 'rgba(255,255,255,.22)'; ctx.lineWidth = Math.max(1, s * 0.3);
+    ctx.setLineDash([s * 0.8, s * 0.8]); ctx.beginPath(); ctx.arc(x, y, 5 * s, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+    let jx = 0; if (n.knockT > 0) jx = Math.sin(n.knockT * 40) * s * 0.8;
+    ctx.font = `${T * 1.15}px system-ui,"Apple Color Emoji","Segoe UI Emoji",sans-serif`;
+    ctx.fillText(n.p.emoji, x + jx, y);
+    // Ärger-Ring
+    if (!away) {
+      ctx.lineWidth = Math.max(2, s * 0.6);
+      ctx.strokeStyle = 'rgba(0,0,0,.4)'; ctx.beginPath(); ctx.arc(x, y, T * 0.85, 0, 7); ctx.stroke();
+      ctx.strokeStyle = n.ann > 0.66 ? '#ff5d5d' : n.ann > 0.33 ? '#ffb347' : '#7fe08a';
+      ctx.beginPath(); ctx.arc(x, y, T * 0.85, -Math.PI / 2, -Math.PI / 2 + n.ann * Math.PI * 2); ctx.stroke();
+    }
+    const sleeping = /schlaf|mittag|ruhe/.test(n.state);
+    if (sleeping && !away) { ctx.font = `700 ${T * 0.5}px system-ui,sans-serif`; ctx.fillStyle = '#cfe3ff'; ctx.fillText('z' + (Math.floor(performance.now() / 500) % 2 ? 'Z' : 'z'), x + T * 0.8, y - T * 0.75 - Math.sin(performance.now() / 400) * s); }
+    ctx.globalAlpha = 1;
+    if (n.bubbleT > 0) speech(x, y - T * 1.2, n.bubble, T, s);
+  });
+  // Ghost / Vorschau
+  drawGhost(T, s);
+  // Blitz bei Beschwerde
+  if (S.flash > 0) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = `rgba(255,40,40,${S.flash * 0.25})`; ctx.fillRect(0, 0, cv.width, cv.height); }
+  if (S.mode === 'plan') {
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.font = `700 ${Math.max(11, T * 0.5)}px system-ui,sans-serif`; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
+    ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.fillText(S.testOn ? 'PROBE – kein Ärger, nur Messung' : 'PLANUNG – Uhr steht', cv.width - s * 3, cv.height - s * 1.5);
+  }
+}
+
+function speech(x, y, text, T, s) {
+  ctx.font = `700 ${Math.max(11, T * 0.46)}px system-ui,sans-serif`;
+  const maxW = Math.min(cv.width * 0.5, T * 9);
+  const words = text.split(' '), lines = []; let cur = '';
+  words.forEach(w => { const t = cur ? cur + ' ' + w : w; if (ctx.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; } else cur = t; }); lines.push(cur);
+  const lh = Math.max(13, T * 0.56), bw = Math.max(...lines.map(l => ctx.measureText(l).width)) + T * 0.5, bh = lines.length * lh + T * 0.3;
+  let bx = clamp(x - bw / 2, 4, cv.width - bw - 4), by = Math.max(4, y - bh);
+  ctx.fillStyle = 'rgba(255,250,240,.96)'; rr(ctx, bx, by, bw, bh, T * 0.2); ctx.fill();
+  ctx.strokeStyle = '#c0392b'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = '#2a1010'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  lines.forEach((l, i) => ctx.fillText(l, bx + bw / 2, by + T * 0.15 + i * lh));
+  ctx.textBaseline = 'middle';
+}
+
+function drawGhost(T, s) {
+  const h = S.hover; if (!h || S.mode === 'menu') return;
+  ctx.lineWidth = Math.max(1.5, s * 0.4);
+  if (S.drag && S.drag.kind === 'inst') {
+    const d = instDrop(h); const ok = canMoveInst(d.tx, d.ty) || (d.tx === S.inst.tx && d.ty === S.inst.ty);
+    ctx.fillStyle = ok ? 'rgba(127,224,138,.25)' : 'rgba(255,93,93,.25)'; ctx.fillRect(d.tx * T, d.ty * T, T, T);
+    ctx.font = `${T * 0.95}px system-ui,"Apple Color Emoji","Segoe UI Emoji",sans-serif`; ctx.globalAlpha = 0.8; ctx.fillText(INSTR[S.L.instr].icon, (d.tx + 0.5) * T, (d.ty + 0.5) * T); ctx.globalAlpha = 1;
+    return;
+  }
+  if (ITEMS[S.tool]) {
+    const { w, h: hh } = shapeOf(S.tool, S.rot);
+    const { tx, ty } = itemOrigin(S.tool, h);
+    const c = canPlace(S.tool, tx, ty, S.rot);
+    drawItem(ctx, { type: S.tool, tx, ty, w, h: hh }, T, s, 0.6);
+    ctx.strokeStyle = c.ok ? '#7fe08a' : '#ff5d5d'; ctx.strokeRect(tx * T, ty * T, w * T, hh * T);
+    if (!c.ok && S.hoverMsg !== false) { ctx.font = `700 ${Math.max(10, T * 0.4)}px system-ui,sans-serif`; ctx.fillStyle = '#ffd2d2'; ctx.textAlign = 'center'; ctx.fillText(c.msg, (tx + w / 2) * T, (ty + hh) * T + T * 0.4); }
+  } else if (S.tool === 'remove') {
+    const oi = occAt(h.tx, h.ty);
+    if (oi >= 0) { const it = S.items[oi]; ctx.strokeStyle = '#ff5d5d'; ctx.strokeRect(it.tx * T, it.ty * T, it.w * T, it.h * T); }
+  } else if (S.tool === 'hand') {
+    const di = S.doorOf[h.ty * TW + h.tx];
+    if ((di >= 0 && S.doors[di].mine) || (h.tx === S.inst.tx && h.ty === S.inst.ty)) { ctx.strokeStyle = '#ffe08a'; ctx.strokeRect(h.tx * T, h.ty * T, T, T); }
+  }
+}
+
+// ---------- Eingabe ----------
+function evTile(e) {
+  const r = cv.getBoundingClientRect();
+  const x = (e.clientX - r.left) / r.width * TW, y = (e.clientY - r.top) / r.height * TH;
+  return { tx: clamp(Math.floor(x), 0, TW - 1), ty: clamp(Math.floor(y), 0, TH - 1) };
+}
+function itemOrigin(type, t) {
+  const { w, h } = shapeOf(type, S.rot), need = ITEMS[type].need, tx = t.tx - Math.floor((w - 1) / 2);
+  let y = t.ty;
+  if (tileAt(t.tx, y) === ',') {
+    if (need === 'floor') { while (y < TH - 1 && !isSolidTile(t.tx, y + 1)) y++; return { tx, ty: y - h + 1 }; }
+    if (need === 'ceil') { while (y > 0 && !isSolidTile(t.tx, y - 1)) y--; return { tx, ty: y }; }
+  }
+  return { tx, ty: need === 'floor' ? y - h + 1 : y };
+}
+function instDrop(t) { let y = t.ty; if (tileAt(t.tx, y) === ',') { let g = 0; while (!supported(t.tx, y) && isPlayerFree(t.tx, y + 1) && g++ < 30) y++; } return { tx: t.tx, ty: y }; }
+
+cv.addEventListener('pointerdown', e => {
+  if (S.mode !== 'plan' && S.mode !== 'day') return;
+  e.preventDefault();
+  const t = evTile(e); S.hover = t;
+  if (e.button === 2) { removeItemAt(t.tx, t.ty); return; }
+  if (S.tool === 'hand') {
+    if (t.tx === S.inst.tx && t.ty === S.inst.ty) { S.drag = { kind: 'inst' }; cv.setPointerCapture(e.pointerId); return; }
+    const di = S.doorOf[t.ty * TW + t.tx];
+    if (di >= 0 && S.doors[di].mine) { toggleDoor(di); return; }
+    if (occAt(t.tx, t.ty) >= 0) { const it = S.items[occAt(t.tx, t.ty)]; toast(`${ITEMS[it.type].icon} ${ITEMS[it.type].name} – Rechtsklick oder 🗑️ entfernt`); }
+  } else if (S.tool === 'remove') {
+    if (!removeItemAt(t.tx, t.ty)) toast('Hier liegt nichts zum Entfernen');
+  } else if (ITEMS[S.tool]) {
+    const o = itemOrigin(S.tool, t);
+    const r = placeItem(S.tool, o.tx, o.ty);
+    if (!r.ok) { toast('✖ ' + r.msg, 'bad'); Snd.tone(150, 0.1, 'square', 0.05); }
+    else { renderTools(); tutCheck(); }
+  }
+});
+cv.addEventListener('pointermove', e => { S.hover = evTile(e); });
+cv.addEventListener('pointerleave', () => { if (!S.drag) S.hover = null; });
+cv.addEventListener('pointerup', e => {
+  if (S.drag && S.drag.kind === 'inst') {
+    const t = evTile(e);
+    const d = instDrop(t);
+    if (!(d.tx === S.inst.tx && d.ty === S.inst.ty)) { if (!moveInst(d.tx, d.ty)) toast('✖ Instrument muss in deiner Wohnung auf dem Boden stehen', 'bad'); else tutCheck(); }
+    S.drag = null;
+  }
+  if (e.pointerType !== 'mouse') S.hover = null;
+});
+cv.addEventListener('contextmenu', e => e.preventDefault());
+
+addEventListener('keydown', e => {
+  if (S.mode === 'menu') { if (e.code === 'Enter') { const b = document.querySelector('.lv:not(:disabled)'); if (b) b.click(); } return; }
+  if (!$('brief').classList.contains('hidden')) { if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); $('bGo').click(); } return; }
+  if (!$('end').classList.contains('hidden')) { if (e.code === 'Enter') ($('eNext').classList.contains('hidden') ? $('eRetry') : $('eNext')).click(); return; }
+  if (S.mode === 'pause') { if (e.code === 'Escape' || e.code === 'KeyP') resumeGame(); return; }
+  if (e.code === 'Space') { e.preventDefault(); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); mainAction(); }
+  else if (e.code === 'KeyT' && S.mode === 'plan') { toggleTest(); }
+  else if (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3') { setVol(+e.code.slice(5) - 1); }
+  else if (e.code === 'KeyF') { toggleSpeed(); }
+  else if (e.code === 'KeyR') { S.rot = !S.rot; renderTools(); }
+  else if (e.code === 'KeyH') { setTool('hand'); }
+  else if (e.code === 'KeyX' || e.code === 'Delete') { setTool('remove'); }
+  else if (e.code === 'Escape') { if (S.tool !== 'hand') setTool('hand'); else pauseGame(); }
+  else if (e.code === 'KeyP') pauseGame();
+});
+addEventListener('blur', () => { if (S.mode === 'day') pauseGame(); });
+
+// ---------- UI ----------
+function toast(t, cls = '') { const d = document.createElement('div'); d.textContent = t; if (cls) d.className = cls; $('msg').appendChild(d); setTimeout(() => d.remove(), 3000); while ($('msg').children.length > 3) $('msg').firstChild.remove(); }
+function fmtTime(m) { const h = Math.floor(m / 60), mm = Math.floor(m % 60); return String(h).padStart(2, '0') + ':' + String(mm).padStart(2, '0'); }
+function renderStrikes() { [...$('strikes').children].forEach((el, i) => el.classList.toggle('on', i < S.strikes)); }
+function renderTop() {
+  $('clock').textContent = '🕗 ' + fmtTime(S.minute) + (S.speed > 1 ? ' ⏩' : '');
+  $('pracBar').style.width = clamp(S.practice / S.L.goal * 100, 0, 100) + '%';
+  $('pracTxt').textContent = Math.floor(S.practice) + '/' + S.L.goal;
+  $('budTxt').textContent = S.budget + ' €';
+  renderStrikes();
+}
+function setTool(t) { S.tool = t; S.drag = null; renderTools(); }
+function setVol(v) { S.vol = clamp(v, 0, 2); renderTools(); }
+function toggleSpeed() { if (S.mode !== 'day') return; S.speed = S.speed === 1 ? 4 : 1; renderTools(); renderTop(); }
+function toggleTest() { if (S.mode !== 'plan') return; S.testOn = !S.testOn; seqReset(); renderTools(); tutCheck(); }
+function mainAction() {
+  if (S.mode === 'plan') { toggleTest(); }
+  else if (S.mode === 'day') { S.playing = !S.playing; seqReset(); renderTools(); tutCheck(); }
+}
+function startDay() {
+  if (S.mode !== 'plan') return;
+  S.mode = 'day'; S.testOn = false; S.playing = false; seqReset();
+  toast('☀️ 8:00 Uhr – der Tag beginnt. Leertaste = spielen!', 'good');
+  renderTools(); tutCheck();
+}
+
+function renderTools() {
+  const L = S.L; if (!L) return;
+  const el = $('tools'); el.innerHTML = '';
+  const g1 = document.createElement('div'); g1.className = 'grp';
+  const mk = (html, cls, on, fn, title, dis) => { const b = document.createElement('button'); b.className = 'tb ' + (cls || '') + (on ? ' on' : ''); b.innerHTML = html; if (title) b.title = title; if (dis) b.disabled = true; b.addEventListener('click', e => { e.preventDefault(); fn(); }); return b; };
+  g1.appendChild(mk('<span class="i">✋</span><span class="nm">Hand</span>', '', S.tool === 'hand', () => setTool('hand'), 'Instrument ziehen, Türen öffnen/schließen (H)'));
+  L.items.forEach(k => { const d = ITEMS[k]; g1.appendChild(mk(`<span class="i">${d.icon}</span><span class="nm">${d.name}</span><small>${d.cost} €</small>`, '', S.tool === k, () => setTool(S.tool === k ? 'hand' : k), d.tip, S.budget < d.cost && S.tool !== k)); });
+  g1.appendChild(mk('<span class="i">🗑️</span><span class="nm">Weg</span>', '', S.tool === 'remove', () => setTool('remove'), 'Dämmung entfernen, Geld zurück (X / Rechtsklick)'));
+  if (ITEMS[S.tool] && ITEMS[S.tool].rot) g1.appendChild(mk(`<span class="i">⟳</span>Drehen`, '', S.rot, () => { S.rot = !S.rot; renderTools(); }, 'Drehen (R)'));
+  el.appendChild(g1);
+  const g2 = document.createElement('div'); g2.className = 'grp vol';
+  VOL.forEach((v, i) => g2.appendChild(mk(`<span class="i">${v.icon}</span>${v.name}<small>×${v.rate}</small>`, '', S.vol === i, () => setVol(i), `Lautstärke ${v.name}: Übung ×${v.rate} (${i + 1})`)));
+  el.appendChild(g2);
+  const g3 = document.createElement('div'); g3.className = 'grp act';
+  const ins = INSTR[L.instr];
+  if (S.mode === 'plan') {
+    g3.appendChild(mk(`<span class="i">${S.testOn ? '⏹' : ins.icon}</span>${S.testOn ? 'Probe aus' : 'Probe'}`, 'big ' + (S.testOn ? 'stop' : ''), false, toggleTest, 'Testton: Schall sehen & messen, ohne Ärger (T / Leertaste)'));
+    g3.appendChild(mk('<span class="i">☀️</span>Tag starten', 'big play', false, startDay, 'Uhr startet um 8:00'));
+  } else {
+    g3.appendChild(mk(`<span class="i">${S.playing ? '⏹' : '▶'}</span>${S.playing ? 'Stopp' : 'Spielen'}`, 'big ' + (S.playing ? 'stop' : 'play'), false, mainAction, 'Spielen an/aus (Leertaste)'));
+    g3.appendChild(mk(`<span class="i">⏩</span>${S.speed > 1 ? '×4' : '×1'}`, '', S.speed > 1, toggleSpeed, 'Zeit vorspulen (F)'));
+  }
+  el.appendChild(g3);
+}
+
+function buildNbCards() {
+  const box = $('nbs'); box.innerHTML = '';
+  S.nbs.forEach((n, i) => {
+    const d = document.createElement('div'); d.className = 'nb'; d.id = 'nb' + i;
+    const segs = []; const span = DAY_END - DAY_START;
+    for (let k = 0; k < n.sched.length; k++) {
+      const a = Math.max(n.sched[k][0] * 60, DAY_START), b = k + 1 < n.sched.length ? n.sched[k + 1][0] * 60 : DAY_END;
+      const c = thrCol(n.states[n.sched[k][1]].thr, n);
+      segs.push(`${c} ${((a - DAY_START) / span * 100).toFixed(1)}%`, `${c} ${((b - DAY_START) / span * 100).toFixed(1)}%`);
+    }
+    d.innerHTML = `<div class="nbh"><span class="em">${n.p.emoji}</span><div class="nm"><b>${n.p.name}</b><small class="st"></small></div><div class="db" title="Pegel bei ihm / Schmerzgrenze"><span class="dv">–</span><small class="thr"> dB</small></div></div>
+      <div class="tl" style="background:linear-gradient(90deg,${segs.join(',')})"><u></u></div><div class="ann"><i></i></div>`;
+    d.title = n.p.role + ' – Zeitplan: ' + n.sched.map(e => e[0] + ' Uhr ' + n.states[e[1]].t).join(', ');
+    box.appendChild(d);
+  });
+}
+function renderNbCards() {
+  S.nbs.forEach((n, i) => {
+    const d = $('nb' + i); if (!d) return;
+    const away = n.st.thr === Infinity;
+    d.querySelector('.st').textContent = n.st.t;
+    d.querySelector('.thr').textContent = away ? ' dB' : ` / ${n.st.thr} dB`;
+    const dv = d.querySelector('.dv'); dv.textContent = away ? '–' : n.db > 10 ? Math.round(n.db) : '–';
+    dv.style.color = away ? '' : n.db > n.st.thr ? '#ff7070' : n.db > n.st.thr - 4 ? '#ffc070' : '#9fe8a8';
+    d.classList.toggle('over', !away && n.db > n.st.thr);
+    d.classList.toggle('away', away);
+    d.querySelector('u').style.left = ((S.minute - DAY_START) / (DAY_END - DAY_START) * 100) + '%';
+    const a = d.querySelector('.ann i'); a.style.width = (n.ann * 100) + '%'; a.style.background = n.ann > 0.66 ? '#ff5d5d' : n.ann > 0.33 ? '#ffb347' : '#7fe08a';
+  });
+}
+
+// ---------- Tutorial ----------
+const TUT = [
+  { t: 'Das ist ein Querschnitt durchs Haus. <b>★ Deine Wohnung</b> ist oben rechts, die 🎺 steht am Boden. Darunter schläft <b>Herr Yilmaz</b> nach der Nachtschicht. Drück <b>„Probe“</b> (oder T), um zu sehen, wie sich der Schall ausbreitet.', done: () => S.testOn },
+  { t: '<b>Orange</b> = Überdruck, <b>Blau</b> = Unterdruck. Die Wellen prallen an Wänden ab – und sickern durch die <b>Holzdielen</b> nach unten! Rechts siehst du den Pegel bei Herrn Yilmaz und seine <b>Grenze</b>. Wähle <b>🟫 Teppich</b> und klick auf den Boden neben der Trompete.', done: () => S.items.some(i => i.type === 'teppich') },
+  { t: 'Der Pegel unten sinkt. <b>🥚 Eierkarton</b> an Wand/Decke schluckt hohe Töne, ein <b>🎭 Vorhang</b> hängt von der Decke. Mit <b>✋ Hand</b> kannst du die Trompete verschieben. Probier ein bisschen herum – dann <b>„Tag starten“</b>.', done: () => S.mode === 'day', btn: false },
+  { t: 'Die Uhr läuft! <b>▶ Spielen</b> (Leertaste) füllt oben den 🎼-Balken. Schau auf den Zeitplan der Nachbarn: <b>rot</b> = sehr empfindlich. Wird der Ärger-Ring voll, gibt es eine 📮 Beschwerde – drei heißt <b>Kündigung</b>. Mit <b>⏩</b> spulst du vor.', done: () => S.practice > 6, btn: true },
+];
+function tutCheck() {
+  const tip = $('tip');
+  if (S.tutStep < 0 || S.mode === 'menu' || S.mode === 'end') { tip.classList.add('hidden'); return; }
+  while (S.tutStep < TUT.length && TUT[S.tutStep].done()) S.tutStep++;
+  if (S.tutStep >= TUT.length) { tip.classList.add('hidden'); S.tutStep = -1; return; }
+  const st = TUT[S.tutStep];
+  if (tip.dataset.step !== String(S.tutStep)) {
+    tip.dataset.step = S.tutStep;
+    tip.innerHTML = `${st.t}<br><button class="ghost" style="min-height:32px;padding:4px 12px">${st.btn ? 'Verstanden' : 'Tipp ausblenden'}</button>`;
+    tip.querySelector('button').onclick = () => { S.tutStep = -1; tip.classList.add('hidden'); };
+  }
+  tip.classList.remove('hidden');
+}
+
+// ---------- Spielablauf ----------
+let last = performance.now(), uiT = 0, stabT = 0;
+function frame(now) {
+  const dtReal = Math.min(0.05, (now - last) / 1000); last = now;
+  const t0 = performance.now();
+  if (S.mode === 'plan' || S.mode === 'day') tick(dtReal);
+  if (S.L) render(dtReal);
+  S.frameMs += (performance.now() - t0 - S.frameMs) * 0.05;
+  requestAnimationFrame(frame);
+}
+
+function tick(dt) {
+  seqUpdate(dt);
+  const steps = clamp(Math.round(SPS * S.quality * dt), 1, 16);
+  const t0 = performance.now();
+  for (const n of S.nbs) n.acc = 0;
+  for (let k = 0; k < steps; k++) simStep(true);
+  const ms = performance.now() - t0;
+  S.simMs += (ms - S.simMs) * 0.05;
+  if (S.simMs > 7 && S.quality > 0.35) S.quality *= 0.97; else if (S.simMs < 3.5 && S.quality < 1) S.quality = Math.min(1, S.quality * 1.01);
+  if ((stabT += dt) > 0.5) { stabT = 0; checkStability(); }
+  // Messung glätten
+  const a = 1 - Math.exp(-dt / 0.8);
+  for (const n of S.nbs) { n.ems += (n.acc / steps - n.ems) * a; n.db = toDb(n.ems); }
+  // Tageszeit
+  if (S.mode === 'day') {
+    const dm = dt * MIN_PER_SEC * S.speed;
+    S.minute += dm;
+    if (S.playing) { S.practice += dm * VOL[S.vol].rate; S.stats.playMin += dm; }
+    for (const n of S.nbs) {
+      updateNbState(n);
+      if (n.st.thr === Infinity) { n.ann = Math.max(0, n.ann - dm / 60); continue; }
+      const over = n.db - n.st.thr;
+      if (over > 0) { n.ann += over / 10 * dm / 40; S.stats.maxDb = Math.max(S.stats.maxDb, over); }
+      else n.ann -= dm / 140 * (1 + Math.min(2, -over / 10));
+      n.ann = clamp(n.ann, 0, 1);
+      if (n.ann >= 1 && S.strikes < 3) complain(n);
+    }
+    if (S.practice >= S.L.goal) { endLevel(true); return; }
+    if (S.minute >= DAY_END) { S.minute = DAY_END; endLevel(false, 'zeit'); return; }
+  }
+  for (const n of S.nbs) { if (n.bubbleT > 0) n.bubbleT -= dt; if (n.knockT > 0) n.knockT -= dt; }
+  if (S.shake > 0) S.shake = Math.max(0, S.shake - dt * 18);
+  if (S.flash > 0) S.flash = Math.max(0, S.flash - dt * 1.5);
+  if ((uiT += dt) > 0.1) { uiT = 0; renderTop(); renderNbCards(); if (S.tutStep >= 0) tutCheck(); }
+}
+
+// ---------- Level-Fluss ----------
+function progress() { try { return JSON.parse(localStorage.getItem('hellhoerig_progress') || '{}'); } catch (e) { return {}; } }
+function saveProgress(p) { try { localStorage.setItem('hellhoerig_progress', JSON.stringify(p)); } catch (e) {} }
+
+function showMenu() {
+  S.mode = 'menu'; S.playing = false; S.testOn = false;
+  ['brief', 'end', 'pause'].forEach(id => $(id).classList.add('hidden'));
+  $('menu').classList.remove('hidden'); $('tip').classList.add('hidden');
+  const pr = progress(), box = $('lvls'); box.innerHTML = '';
+  LEVELS.forEach((L, i) => {
+    const r = pr[i]; const unlocked = i === 0 || (pr[i - 1] && pr[i - 1].won);
+    const b = document.createElement('button'); b.className = 'lv'; b.disabled = !unlocked;
+    b.innerHTML = `<span class="n">${unlocked ? INSTR[L.instr].icon : '🔒'}</span><span class="t"><b>${i + 1}. ${L.name}</b><small>${INSTR[L.instr].name} · ${L.nbs.length} Nachbar${L.nbs.length > 1 ? 'n' : ''} · Ziel ${L.goal} Übungsmin.</small></span><span class="s">${r && r.won ? '★'.repeat(r.stars) + '☆'.repeat(3 - r.stars) : ''}<small>${r && r.best ? r.best + ' Pkt.' : ''}</small></span>`;
+    b.addEventListener('click', () => showBrief(i));
+    box.appendChild(b);
+  });
+  const total = Object.values(pr).reduce((s, r) => s + (r.best || 0), 0);
+  $('best').textContent = total ? `Gesamt-Highscore: ${total} Punkte` : '';
+}
+
+function showBrief(i) {
+  loadLevel(i); S.mode = 'brief';
+  ['menu', 'end', 'pause'].forEach(id => $(id).classList.add('hidden')); $('brief').classList.remove('hidden'); $('tip').classList.add('hidden');
+  const L = S.L;
+  $('bTitle').textContent = `${i + 1}. ${L.name} – ${INSTR[L.instr].icon} ${INSTR[L.instr].name}`;
+  $('bText').textContent = L.story;
+  $('bNbs').innerHTML = S.nbs.map(n => `<div class="bnb"><span>${n.p.emoji}</span><div><b>${n.p.name}</b> <small>(${n.p.role})</small><br><small>${n.sched.map(e => `${e[0]} Uhr: ${n.states[e[1]].t}${e[3] != null ? ' (' + floorName(e[3]) + ')' : ''}${n.states[e[1]].thr === Infinity ? '' : ' (' + n.states[e[1]].thr + ' dB)'}`).join(' · ')}</small></div></div>`).join('');
+  $('bTips').innerHTML = [`Ziel: <b>${L.goal} Übungsminuten</b> bis 22 Uhr. Budget: <b>${L.budget} €</b>. ${INSTR[L.instr].name}: ${INSTR[L.instr].desc}.`].concat(L.tips).map(t => `<li>${t}</li>`).join('');
+  renderAll();
+}
+
+function renderAll() { resize(); renderTop(); renderTools(); buildNbCards(); renderNbCards(); $('lvTitle').innerHTML = `${S.lvl + 1}. ${S.L.name}<small>${INSTR[S.L.instr].icon} ${INSTR[S.L.instr].name}</small>`; }
+
+function beginPlan() {
+  $('brief').classList.add('hidden');
+  S.mode = 'plan'; last = performance.now(); renderAll(); tutCheck();
+  if (!S.L.tutorial) toast('Planung: Dämmen, Probe hören, dann ☀️ Tag starten');
+}
+
+function endLevel(won, why) {
+  if (S.mode === 'end') return;
+  S.mode = 'end'; S.playing = false; $('tip').classList.add('hidden');
+  const L = S.L, stars = won ? 3 - S.strikes : 0;
+  const rest = Math.max(0, DAY_END - S.minute);
+  const pts = won ? Math.round(1000 + S.budget * 4 + (3 - S.strikes) * 300 + rest * 0.6) : 0;
+  if (won) {
+    ArcadeCore.powerup();
+    const pr = progress(); const r = pr[S.lvl] || {};
+    r.won = true; r.stars = Math.max(r.stars || 0, stars); r.best = Math.max(r.best || 0, pts); pr[S.lvl] = r; saveProgress(pr);
+    const total = Object.values(pr).reduce((s, x) => s + (x.best || 0), 0);
+    const prev = Number(ArcadeCore.getScore('hellhoerig')) || 0;
+    if (total > prev) ArcadeCore.saveScore('hellhoerig', total);
+  } else ArcadeCore.gameOver();
+  $('eTitle').textContent = won ? '🎉 Geübt – und das Haus steht noch!' : why === 'kuendigung' ? '📄 Fristlose Kündigung' : '🌙 22 Uhr – Nachtruhe!';
+  $('eStars').textContent = won ? '★'.repeat(stars) + '☆'.repeat(3 - stars) : '';
+  $('eText').textContent = won
+    ? pick(['Die Aufnahmeprüfung kann kommen.', 'Frau Krause hat sogar mitgesummt. Glaubt sie.', 'Niemand hat geklopft. Fast niemand.'])
+    : why === 'kuendigung' ? 'Drei Beschwerden. Die Hausverwaltung hat genug: „Wegen nachhaltiger Störung des Hausfriedens …“ Versuch es mit mehr Dämmung, leiser oder zu besseren Zeiten.'
+    : `Nur ${Math.floor(S.practice)} von ${L.goal} Übungsminuten. Ab 22 Uhr ist Nachtruhe – spiel früher, lauter wenn alle weg oder wach sind.`;
+  const rows = [['Übung', `${Math.floor(S.practice)} / ${L.goal} min`], ['Beschwerden', `${S.strikes} / 3`], ['Restbudget', `${S.budget} €`], ['Uhrzeit', fmtTime(S.minute)]];
+  if (won) rows.push(['Punkte', pts]);
+  $('eStats').innerHTML = rows.map((r, i) => `<tr class="${won && i === rows.length - 1 ? 'total' : ''}"><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('');
+  $('eNext').classList.toggle('hidden', !won || S.lvl >= LEVELS.length - 1);
+  setTimeout(() => { if (S.mode === 'end') $('end').classList.remove('hidden'); }, won ? 300 : 600);
+  S.lastResult = { won, why, pts, stars };
+}
+
+function pauseGame() { if (S.mode !== 'plan' && S.mode !== 'day') return; S.pausedFrom = S.mode; S.mode = 'pause'; $('pause').classList.remove('hidden'); }
+function resumeGame() { $('pause').classList.add('hidden'); S.mode = S.pausedFrom || 'plan'; last = performance.now(); }
+
+$('bGo').onclick = beginPlan;
+$('bBack').onclick = showMenu;
+$('eNext').onclick = () => showBrief(S.lvl + 1);
+$('eRetry').onclick = () => showBrief(S.lvl);
+$('eMenu').onclick = showMenu;
+$('pRes').onclick = resumeGame;
+$('pRetry').onclick = () => { $('pause').classList.add('hidden'); showBrief(S.lvl); };
+$('pMenu').onclick = showMenu;
+$('pauseBtn').onclick = () => S.mode === 'pause' ? resumeGame() : pauseGame();
+const muteIcon = () => { $('muteBtn').textContent = ArcadeCore.isMuted() ? '🔇' : '🔊'; };
+$('muteBtn').onclick = () => { ArcadeCore.toggleMute(); muteIcon(); };
+muteIcon();
+addEventListener('resize', () => { if (S.L) resize(); });
+
+// Testschnittstelle
+window.__hh = { S, LEVELS, ITEMS, loadLevel, showBrief, beginPlan, startDay, placeItem, removeItemAt, toggleDoor, moveInst, canPlace,
+  sim(n, emit = true) { S.forceEmit = emit; for (const nb of S.nbs) nb.acc = 0; for (let k = 0; k < n; k++) { if (k % 8 === 0) seqUpdate(1 / 60); simStep(true); } S.forceEmit = false; return S.nbs.map(nb => toDb(nb.acc / n)); },
+  field: () => P, checkStability, endLevel, toDb, emitting, rebuild };
+
+loadLevel(0); resize();
+showMenu();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
