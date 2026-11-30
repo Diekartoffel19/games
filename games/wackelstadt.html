@@ -839,7 +839,7 @@ for (let i = 0; i < 40; i++) { // Hügel hinter der Hecke
 {
   const n = treeList.length;
   const trunks = new THREE.InstancedMesh(GEO.cyl8, mat(0x8a5a34), n);
-  const crowns = new THREE.InstancedMesh(GEO.ico, new THREE.MeshLambertMaterial({ flatShading: true }), n);
+  const crowns = new THREE.InstancedMesh(GEO.ico, new THREE.MeshLambertMaterial(), n);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color();
   treeList.forEach((t, i) => {
     m.compose(new V3(t.x, 1.4 * t.s, t.z), q, new V3(0.22 * t.s, 2.8 * t.s, 0.22 * t.s)); trunks.setMatrixAt(i, m);
@@ -848,6 +848,7 @@ for (let i = 0; i < 40; i++) { // Hügel hinter der Hecke
     MAP_RECTS.push([t.x, t.z, 2.4 * t.s, 2.4 * t.s, '#3f8a3f']);
   });
   trunks.castShadow = crowns.castShadow = true; crowns.receiveShadow = true;
+  trunks.frustumCulled = crowns.frustumCulled = false; // r128 culls InstancedMesh by the base geometry at the origin
   scene.add(trunks, crowns);
 }
 
@@ -1459,7 +1460,7 @@ class Car {
     });
   }
   destroy() {
-    for (const w of [this.driver, this.passenger]) if (w) { if (isMine(w)) exitCar(w); else { w.car = null; } }
+    for (const w of [this.driver, this.passenger]) if (w) { if (isMine(w)) exitCar(w); else proxyTransition(w, 'walk'); }
     this.driver = this.passenger = null;
     ENT.delete(this.nid);
     const i = cars.indexOf(this); if (i >= 0) cars.splice(i, 1);
@@ -1916,7 +1917,8 @@ function soccerStep(h) {
   const p = football.body.position, c = SPOTS.soccer;
   if (goalCd <= 0 && Math.abs(p.z - c.z) < 2.9 && p.y < 2.4 && Math.abs(p.x - c.x) > 11.9 && Math.abs(p.x - c.x) < 13.2) {
     goalCd = 3; save.goals++; pay(20, '⚽ TOOOR!'); SFX.big(); netEmit({ t: 'goal', name: save.name });
-    setTimeout(() => { football.body.position.set(c.x, 2, c.z); football.body.velocity.set(0, 0, 0); football.body.angularVelocity.set(0, 0, 0); }, 1500);
+    const fb = football;
+    setTimeout(() => { fb.body.position.set(c.x, 2, c.z); fb.body.velocity.set(0, 0, 0); fb.body.angularVelocity.set(0, 0, 0); }, 1500);
   }
   if (p.distanceTo(c) > 70 || p.y < -5) { football.body.position.set(c.x, 2, c.z); football.body.velocity.set(0, 0, 0); }
 }
@@ -2079,6 +2081,7 @@ function anyModalOpen() { return ['menuModal', 'shopModal', 'startModal', 'mpMod
 addEventListener('keydown', e => {
   if (anyModalOpen()) { if (e.code === 'Escape') { closeMenu(); closeShop(); closeMp(); } return; }
   keys[e.code] = true;
+  if (e.code === 'Enter' || e.code === 'Space') e.preventDefault(); // sonst klickt der fokussierte Knopf zusätzlich
   if (e.repeat) return;
   switch (e.code) {
     case 'Space': e.preventDefault(); if (player.state !== 'drive') jumpPressed(); break;
@@ -2640,7 +2643,7 @@ function joinWorld(m) {
   football = null;
   for (const e of [player, myCar]) { if (!e) continue; ENT.delete(e.nid); e.nid = newNid(); e.owner = MP.me; ENT.set(e.nid, e); }
   for (const d of m.world || []) if (Array.isArray(d)) try { createFromDesc(d); } catch (err) {}
-  for (const d of m.dumps || []) if (Array.isArray(d) && !DUMPS.has(d[0])) makeDumpster(d[1], d[2], d[3], d[0], d[4]);
+  for (const d of m.dumps || []) if (Array.isArray(d) && fin(d[1]) && fin(d[2]) && !DUMPS.has(d[0])) makeDumpster(d[1], d[2], fin(d[3]) ? d[3] : 0, d[0], d[4]);
   if (fin(m.tod)) dayT = m.tod;
   MP.live = true;
   spawnMyCar();
@@ -2677,11 +2680,11 @@ function netEmit(m) {
 }
 function mpOnCtl(p, raw) {
   let m; try { m = JSON.parse(raw); } catch (e) { return; }
-  if (!m || typeof m.t !== 'string') return;
+  if (p.dead || !m || typeof m.t !== 'string') return;
   if (MP.role === 'host') mpHostMsg(p, m); else if (MP.role === 'guest' && p === MP.host) mpGuestMsg(m);
 }
 function mpOnSt(p, raw) {
-  if (!MP.live) return;
+  if (!MP.live || p.dead) return;
   let m; try { m = JSON.parse(raw); } catch (e) { return; }
   if (!m || m.t !== 's') return;
   if (MP.role === 'host') { if (p.id == null) return; MP.fwd.set(p.id, m); }
@@ -2725,7 +2728,7 @@ function applyEvent(m) {
     case 'look': if (e && e.ek === 'w') { if (fin(m.c)) e.setColor(m.c, !!m.g); if (fin(m.h)) e.setHat(m.h); if (typeof m.n === 'string' && m.n !== e.name) e.setName(cleanName(m.n)); } break;
     case 'grabW': {
       const by = ENT.get(m.by);
-      if (e && by && e.ek === 'w' && isMine(e) && e.state !== 'drive') {
+      if (e && by && e.ek === 'w' && by.ek === 'w' && isMine(e) && e.state !== 'drive') {
         if (e.state === 'walk') e.startRag(new V3(0, 1, 0));
         if (e.rag) { e.heldBy = by; e.heldSince = simTime; if (e === player) toast('🫳 ' + by.name + ' hat dich gepackt! Springen = losreißen'); }
       }
@@ -2734,7 +2737,7 @@ function applyEvent(m) {
     case 'relW': { const by = ENT.get(m.by); if (e && isMine(e) && e.heldBy === by) { e.heldBy = null; if (Array.isArray(m.v) && m.v.every(fin) && e.rag) e.kick(new V3(...m.v)); if (e.rag) e.ragTime = Math.min(e.ragTime, 0.5); } break; }
     case 'free': { const by = ENT.get(m.by); if (by && isMine(by) && by.held && by.held.wob && by.held.wob.nid === m.id) by.held = null; break; }
     case 'emo': if (e && e.ek === 'w' && fin(m.e)) showEmote(e, m.e); break;
-    case 'dump': if (m.on) { if (!DUMPS.has(m.id) && fin(m.x) && fin(m.z)) makeDumpster(m.x, m.z, m.ry || 0, m.id, m.from); } else removeDumpster(DUMPS.get(m.id), true); break;
+    case 'dump': if (m.on) { if (!DUMPS.has(m.id) && fin(m.x) && fin(m.z)) makeDumpster(m.x, m.z, fin(m.ry) ? m.ry : 0, m.id, m.from); } else removeDumpster(DUMPS.get(m.id), true); break;
     case 'goal': toast('⚽ Tor von ' + cleanName(m.name) + '!'); break;
   }
 }
@@ -2839,7 +2842,7 @@ function applyState(m) {
     if (![2, 3, 4, 5, 6, 7].every(i => fin(a[i]))) continue;
     n.p.set(a[2], a[3], a[4]); n.v.set(a[5], a[6], a[7]); n.t = now; n.yaw = +a[8] || 0; n.held = a[10]; n.car = a[11]; n.seat = a[12] ? 1 : 0;
     w.grounded = !!a[9];
-    if (a[1] === 1 && a.length >= 40) n.pts = a.slice(13, 40);
+    if (a[1] === 1 && a.length >= 40 && a.slice(13, 40).every(fin)) n.pts = a.slice(13, 40);
     const want = a[1] === 1 ? 'rag' : a[1] === 2 ? 'drive' : 'walk';
     if (want !== w.state || (want === 'drive' && ((w.car && w.car.nid) !== n.car || w.seat !== n.seat))) proxyTransition(w, want);
     w.held = null;
@@ -3134,6 +3137,7 @@ function frame(now) {
 }
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.fov = camera.aspect < 1 ? 72 : 60; camera.updateProjectionMatrix();
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, IS_TOUCH ? 1.5 : 2));
   renderer.setSize(innerWidth, innerHeight);
 });
 dispatchEvent(new Event('resize'));

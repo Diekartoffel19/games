@@ -720,7 +720,7 @@ const EVENTS = {
     c.msgs.forEach(m => { if (m.f === 'me' && m.rd == null) m.rd = G.t - 5; });
     closeChat(c, `⌛ ${c.npc.name} ist nicht gekommen. Nachrichten gelesen – keine Antwort. 👻`, 'bad');
     G.stats.noshow++;
-    if (it && it.status === 'reserved') { it.status = 'listed'; if (it.listing) it.listing.at = G.t - 200; }
+    if (it && it.status === 'reserved' && !openChatsFor(it).some(x => x !== c && x.stage === 'pickup')) { it.status = 'listed'; if (it.listing) it.listing.at = G.t - 200; }
     banner('👻', 'No-Show', `${c.npc.name} kommt nicht. ${it ? it.n : ''} ist wieder frei.`, c.id);
     learn('noshow', 'Na, versetzt worden? 👻 Das passiert. Nächstes Mal: weiter mit anderen schreiben, bis wirklich jemand vor der Tür steht.');
   },
@@ -730,7 +730,7 @@ const EVENTS = {
     if (c) { sys(c, `🛡️ Zustellung bestätigt – ${eur(e.amt)} ausgezahlt (abzgl. 5 % Gebühr).`, 'good'); rate(5); complaintCheck(c, it); }
   },
   bankIn(e) {
-    const c = chatById(e.c), it = itemById(e.it); if (!c || !it) return;
+    const c = chatById(e.c), it = itemById(e.it); if (!c || !it || c.state !== 'open' || !inKeller(it)) return;
     sys(c, `🏦 Zahlungseingang: ${eur(c.deal)} von ${c.npc.name}. Paket ist raus. 📦`, 'good');
     finishSale(it, c.deal, c, 'ship');
   },
@@ -884,7 +884,7 @@ ACT.decline = c => {
   const it = itemById(c.itemId);
   if (c.npc.arch === 'scm') { say(c, pick(LEAVE.scm), [], null, { close: true, after: 'scamDodge' }); return; }
   say(c, pick(LEAVE[c.npc.arch] || LEAVE.ser), [], null, { close: true });
-  if (it && it.status === 'reserved' && c.stage === 'pickup') it.status = 'listed';
+  if (it && it.status === 'reserved' && c.stage === 'pickup' && !openChatsFor(it).some(x => x !== c && x.stage === 'pickup')) it.status = 'listed';
 };
 ACT.accept = c => dealNow(c, c.offer, true);
 ACT.counter = (c, o, v) => counter(c, v);
@@ -951,7 +951,7 @@ ACT.bluff = c => {
   if (n.arch === 'scm') { scamAfterPrice(c, P); return; }
   if (real || !chance(A.bluff)) {
     n.pat -= 5;
-    c.offer = Math.min(Math.floor(n.res), Math.max(c.offer, niceDown(c.offer + 0.6 * (n.res - c.offer))));
+    c.offer = Math.max(c.offer, Math.min(Math.floor(n.res), niceDown(c.offer + 0.6 * (n.res - c.offer))));
     if (c.offer >= P) { c.offer = P; c.deal = P; c.stage = 'deal'; say(c, 'Okay okay, bevor es weg ist: ' + eur(P) + '. 🤝', null, null, { after: 'propose' }); tutDeal(); return; }
     say(c, mfill(c, pick(['Hm. Okay, {o} €, bevor es weg ist.', 'Na gut, {o} €. Aber dann sofort!'])), null);
   } else {
@@ -1000,8 +1000,9 @@ ACT.pickOk = c => {
   if (G.tut === 6) dirty();
 };
 ACT.pickLater = c => {
+  const d0 = dayIdx(c.pickAt);
   c.pickAt += 120;
-  if (mod(c.pickAt) > 23 * 60 + 30 || dayIdx(c.pickAt) > dayIdx()) c.pickAt = lastDay() ? Math.min(c.pickAt, dayIdx() * 1440 + 23 * 60 + 40) : (dayIdx() + 1) * 1440 + 10 * 60;
+  if (mod(c.pickAt) > 23 * 60 + 30 || dayIdx(c.pickAt) > d0) c.pickAt = lastDay() ? Math.min(c.pickAt, dayIdx() * 1440 + 23 * 60 + 40) : (dayIdx() + 1) * 1440 + 10 * 60;
   if (c.npc.arch === 'low' && chance(0.3)) { say(c, 'Dann nicht, hab keine Zeit 🙄', [], null, { close: true }); return; }
   if (c.npc.arch === 'nos' && chance(0.5)) c.npc.arch = 'ser'; // with a fixed time some actually show up
   say(c, `Okay, dann ${whenTxt(c.pickAt)}. 👍`, [nOpt('👍 Passt!', 'pickOk', 'Super, bis dann!', 'safe')]);
@@ -1016,10 +1017,13 @@ ACT.shipSafe = c => {
   const it = itemById(c.itemId);
   if (!inKeller(it)) { closeChat(c, '🔒 Schon weg.'); return; }
   sys(c, `🛡️ ${c.npc.name} hat über Ramsch-Schutz bezahlt. Geld wird nach Zustellung freigegeben. Paket ist raus 📦`, 'good');
+  if (disclosed(it)) c.honest = true; // listing is cleared below, complaintCheck can't see it later
   it.status = 'shipped'; it.listing = null; c.stage = 'done';
   closeOthers(it, c);
   addEv(G.t + ri(600, 1100), 'shipPaid', { c: c.id, it: it.id, amt: Math.round(c.deal * 0.95 * 100) / 100 });
   G.stats.sold++; G.day.sold++;
+  if (G.tut && G.tut <= 6) { G.tut = 7; addEv(G.t + 90, 'tut'); }
+  checkGoal();
   say(c, 'Danke! Freu mich drauf 😊', [], null, { close: true });
 };
 ACT.shipPre = c => {
@@ -1064,9 +1068,9 @@ function openDoor(c, e) {
         { t: `🤷 Na gut (${eur(less)})`, f: () => { sys(c, `🤷 An der Tür auf ${eur(less)} runtergehandelt.`); finishSale(it, less, c, 'door'); } },
         { t: '🏧 „Geldautomat ist um die Ecke. Ich warte.“', cls: 'plum', f: () => {
           if (chance(n.arch === 'low' ? 0.6 : 0.85)) { sys(c, `🏧 ${n.name} holt Geld…`); addEv(G.t + 25, 'door', { c: c.id, full: true }); }
-          else { closeChat(c, `🏧 ${n.name} ist nicht wiedergekommen.`, 'bad'); it.status = 'listed'; }
+          else { closeChat(c, `🏧 ${n.name} ist nicht wiedergekommen.`, 'bad'); if (!openChatsFor(it).some(x => x.stage === 'pickup')) it.status = 'listed'; }
         } },
-        { t: '🙅 Dann nicht. Tschüss.', cls: 'sec2', f: () => { closeChat(c, '🚪 Ohne Deal wieder gegangen.'); it.status = 'listed'; } },
+        { t: '🙅 Dann nicht. Tschüss.', cls: 'sec2', f: () => { closeChat(c, '🚪 Ohne Deal wieder gegangen.'); if (!openChatsFor(it).some(x => x.stage === 'pickup')) it.status = 'listed'; } },
       ] });
     return;
   }
@@ -1076,6 +1080,8 @@ function openDoor(c, e) {
     btns: [{ t: c.deal ? `🤝 Übergeben (+${eur(c.deal)})` : '🤝 Übergeben', cls: 'ok', f: () => finishSale(it, c.deal, c, 'door') }] });
 }
 function finishSale(it, price, c, how) {
+  if (c && disclosed(it)) c.honest = true; // listing is cleared below, complaintCheck can't see it later
+  if (c) c.deal = price; // refunds use what was actually paid (door haggling)
   it.status = 'sold'; it.soldPrice = price; it.listing = null;
   if (price > 0) gain(price, `💶 ${it.n} verkauft`); else snd('jump');
   G.stats.sold++; G.day.sold++;
@@ -1215,8 +1221,8 @@ ACT.report = c => {
   const bad = c.npc.arch === 'scm' || c.npc.arch === 'fsel';
   if (c.stage === 'scammed') { sys(c, '🚩 Gemeldet. Das Konto wird gesperrt – dein Geld ist aber schon weg.', 'bad'); G.ev = G.ev.filter(e => !(e.c === c.id)); fakeSellerGone(c); return; }
   sys(c, '🚩 Gemeldet & blockiert.' + (bad ? ' Ramschbörse hat das Konto gesperrt. Danke!' : ''), bad ? 'good' : '');
-  if (c.kind === 'buy') { const b = buyById(c.bid); if (b && bad) { b.gone = true; b.goneWhy = 'removed'; } }
-  if (c.kind === 'sell') { const it = itemById(c.itemId); if (it && it.status === 'reserved' && c.stage === 'pickup') it.status = 'listed'; }
+  if (c.kind === 'buy') { const b = buyById(c.bid); if (b) { b.reserved = false; if (bad) { b.gone = true; b.goneWhy = 'removed'; } } }
+  if (c.kind === 'sell') { const it = itemById(c.itemId); if (it && it.status === 'reserved' && c.stage === 'pickup' && !openChatsFor(it).some(x => x !== c && x.stage === 'pickup')) it.status = 'listed'; }
   G.ev = G.ev.filter(e => !(e.c === c.id));
   closeChat(c);
   if (bad) scamResolve(c, 'report');
@@ -1608,11 +1614,11 @@ function learn(k, text) {
   omaSay(`${text} <i>(📖 Neu im Lexikon: ${LEX[k].t})</i>`, 2);
 }
 function omaSay(text, delay) { const c = chatById('oma'); if (c) say(c, text, [], delay == null ? 1 : delay); }
-const strip = s => String(s).replace(/<[^>]+>/g, '').replace(/\s+/g, ' ');
+const strip = s => String(s).replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/\s+/g, ' '); // callers re-escape
 function notify(c, x) { banner(c.npc.av, c.npc.name, strip(x), c.id); }
 function goalStatus() {
   const g = LV().goal;
-  const th = G.items.find(i => i.k === 'thermi' && inKeller(i) && !i.knownDefect) || G.items.find(i => i.k === 'thermi' && inKeller(i));
+  const th = G.items.find(i => i.k === 'thermi' && inKeller(i) && !i.defect) || G.items.find(i => i.k === 'thermi' && inKeller(i) && !i.knownDefect) || G.items.find(i => i.k === 'thermi' && inKeller(i));
   const cashOk = G.cash >= (g.v || 0), n = kellerCount(), tot = LV().items.length;
   const r = { met: false, real: false, txt: '', pct: 0 };
   if (g.k === 'cash') { r.met = r.real = cashOk; r.pct = G.cash / g.v; r.txt = `${eur(G.cash)} von ${eur(g.v)} Kontostand`; }
@@ -1658,7 +1664,7 @@ function simMinute() {
     if (c.kind !== 'sell' || c.state !== 'open' || !c.opts.length || pendingSay(c) || c.stage === 'pickup' || c.stage === 'done' || c.stage === 'paying' || c.call) continue;
     const A = ARCH[c.npc.arch];
     c.npc.pat -= A.decay * (isNight() ? 0.4 : 1);
-    if (c.npc.pat < 22 && !c.nudged) {
+    if (c.npc.pat < 22 && !c.nudged && !(UI.input && UI.input.cid === c.id)) { // nudge would wipe opts under the open price input
       c.nudged = true; c.npc.pat += 10;
       say(c, c.npc.arch === 'scm' ? pick(['Bitte schnell antworten!! Dringend!!', 'Hallo??? Ich warte!!']) : pick(['??', 'Hallo? 👀', 'Noch da?', 'Hallo??? Ist es noch zu haben?']), c.opts, 1);
       if (c.npc.arch === 'scm') c.flags.push('Macht Druck: „Dringend!!“');
@@ -1713,7 +1719,7 @@ function endLevel(early) {
   const L = LV(), st = goalStatus();
   let won = st.real, reveal = '';
   const th = G.items.find(i => i.k === 'thermi' && inKeller(i));
-  if (L.goal.k === 'thermi' && th && th.defect && !th.knownDefect) reveal = `<div class="bubble">🎂 Mama packt aus… schaltet ein… 💥 <b>${TPL.thermi.dt}</b>. „Ach Kind… lief der bei der Abholung?“</div><p class="hint">Du hattest ihn nicht getestet. Der Verkäufer hat geflunkert.</p>`;
+  if (!won && L.goal.k === 'thermi' && th && th.defect && !th.knownDefect) reveal = `<div class="bubble">🎂 Mama packt aus… schaltet ein… 💥 <b>${TPL.thermi.dt}</b>. „Ach Kind… lief der bei der Abholung?“</div><p class="hint">Du hattest ihn nicht getestet. Der Verkäufer hat geflunkert.</p>`;
   let stars = 0;
   if (won) { stars = 1 + (G.stats.fell === 0 ? 1 : 0) + (star3Met() ? 1 : 0); }
   const prev = S.stars[G.li] || 0;
@@ -1784,7 +1790,7 @@ function toastFloat(txt, col) {
 let lastHudT = -1;
 function setSpeed(s) { if (!G) return; G.speed = s; hud(true); }
 function hud(force) {
-  if (!G) { $('sTime').textContent = new Date().toTimeString().slice(0, 5); $('sDay').textContent = ''; $('cash').textContent = '–'; return; }
+  if (!G) { $('sTime').textContent = new Date().toTimeString().slice(0, 5); $('sDay').textContent = ''; $('cash').textContent = '–'; $('bSleep').hidden = true; $('chatBadge').hidden = true; $('browseBadge').hidden = true; $('bSpeed').textContent = '▶ 1×'; return; }
   if (!force && G.t === lastHudT && !UI.dirty) return;
   lastHudT = G.t;
   const tS = (G.dayOver || G.over) && mod() === 0 ? G.t - 1 : G.t;
@@ -2025,7 +2031,7 @@ function choose(cid, idx, val) {
 function sendNum() {
   if (!UI.input) return;
   const n = $('numIn'); const v = Math.round(Number(n && n.value));
-  if (!(v >= 0) || v > 99999) { n && n.focus(); return; }
+  if (!n || n.value.trim() === '' || !(v >= 0) || v > 99999) { n && n.focus(); return; }
   const { cid, idx } = UI.input; UI.input = null;
   choose(cid, idx, v);
 }
@@ -2115,7 +2121,7 @@ function sProfile(s) {
     <div class="row"><div class="av" style="width:64px;height:64px;flex-basis:64px;font-size:36px">${n.av}</div><div class="grow"><div class="t1" style="font-size:18px">${esc(n.name)}</div><div class="t2">${p.resp || ''}</div></div></div>
     <div class="kv" style="margin-top:12px"><span>Mitglied seit</span><b>${esc(p.since || '?')}</b><span>Bewertungen</span><b>${p.ratings || 0}${p.stars ? ` · ★ ${p.stars.toFixed(1)}` : ''}</b><span>Standort</span><b>${esc(n.city || '?')}${n.km ? ` (${n.km} km)` : ''}</b>${p.hacked ? '<span>Aktivität</span><b>war 3 Jahre inaktiv</b>' : ''}</div>
     <p class="hint">Neue Konten ohne Bewertungen sind nicht automatisch Betrüger – aber zusammen mit Links, Druck oder Vorkasse: Vorsicht!</p>
-    ${c.state === 'open' ? `<div class="btns"><button class="btn bad" data-act="flag">🚩 Melden & blockieren</button></div>` : ''}`;
+    ${c.state === 'open' && c.stage !== 'done' ? `<div class="btns"><button class="btn bad" data-act="flag">🚩 Melden & blockieren</button></div>` : ''}`;
 }
 
 // ===================== UI actions =====================
@@ -2127,7 +2133,7 @@ const UIACT = {
   opt: d => choose(UI.chat, +d.i),
   profile: () => openSheet({ type: 'profile', id: UI.chat }),
   flag: () => {
-    const c = chatById((UI.sheet && UI.sheet.type === 'profile') ? UI.sheet.id : UI.chat); if (!c || c.state !== 'open') return;
+    const c = chatById((UI.sheet && UI.sheet.type === 'profile') ? UI.sheet.id : UI.chat); if (!c || c.state !== 'open' || c.stage === 'done') return;
     UI.sheet = null; renderSheet();
     showModal({ html: `<h1>🚩 ${esc(c.npc.name)} melden?</h1><p>Der Chat wird beendet und das Konto an Ramschbörse gemeldet. Melde nur, wenn du wirklich Betrug vermutest.</p>`,
       btns: [{ t: '🚩 Melden & blockieren', cls: 'bad', f: () => { UI.input = null; ACT.report(c); renderChat(true); } }, { t: 'Abbrechen', cls: 'sec2' }] });
@@ -2180,7 +2186,7 @@ const UIACT = {
   numCancel: () => { const c = chatById(UI.chat); UI.input = null; if (c) renderChat(true); },
   numSend: () => sendNum(),
 };
-function readPrice() { const p = $('fPrice'); if (p && UI.form) { const v = Math.round(Number(p.value)); if (v >= 1) UI.form.price = Math.min(9999, v); } }
+function readPrice() { const p = $('fPrice'); if (p && UI.form) { const v = Math.round(Number(p.value)); UI.form.price = v >= 1 ? Math.min(9999, v) : 0; } }
 $('phone').addEventListener('click', e => {
   const el = e.target.closest('[data-act]');
   if (!el || el.disabled || !G) return;
@@ -2291,7 +2297,7 @@ window.addEventListener('keydown', e => {
   }
   if (k === 'p') { pauseGame(); return; }
   if (k === 'f') { $('bSpeed').click(); return; }
-  if (UI.sheet) return;
+  if (UI.sheet || UI.input) return;
   if (UI.chat && /^[1-9]$/.test(k)) { choose(UI.chat, +k - 1); return; }
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden) pauseGame(); });

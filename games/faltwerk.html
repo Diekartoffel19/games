@@ -55,7 +55,7 @@
   .tool.on { background: #7a4a24; border-color: #f5c542; }
   .tool.glow { box-shadow: 0 0 0 3px #f5c542; }
   #tip { position: fixed; z-index: 20; left: 50%; transform: translateX(-50%); bottom: calc(76px + env(safe-area-inset-bottom)); pointer-events: none;
-    width: max-content; max-width: min(560px, calc(100vw - 150px)); font-size: .85rem; line-height: 1.35; background: rgba(40,26,16,.86); padding: 7px 14px; border-radius: 14px; text-align: center;
+    width: max-content; max-width: min(560px, calc(100vw - 270px)); font-size: .85rem; line-height: 1.35; background: rgba(40,26,16,.86); padding: 7px 14px; border-radius: 14px; text-align: center;
     border: 1px solid rgba(255,255,255,.12); }
   #toast { position: fixed; z-index: 40; top: 40%; left: 50%; transform: translate(-50%, -50%); pointer-events: none; font-size: 1.5rem; font-weight: 900;
     text-shadow: 0 3px 12px #000; opacity: 0; transition: opacity .3s; text-align: center; color: #ffe6a8; width: 90vw; }
@@ -203,8 +203,8 @@ function bboxOf(pts) { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -I
 function prepFacets(F) { return F.slice().sort((x, y) => y.layer - x.layer).map(f => ({ pts: f.pts, bb: bboxOf(f.pts), c: f.flip ? 2 : 1 })); }
 function topAt(P, x, y) { for (const f of P) { const b = f.bb; if (x < b[0] - 1e-9 || x > b[2] + 1e-9 || y < b[1] - 1e-9 || y > b[3] + 1e-9) continue; if (inConvex([x, y], f.pts)) return f.c; } return 0; }
 function centroidOf(F) {
-  const P = prepFacets(F); let sx = 0, sy = 0, n = 0; const N = 160, R = 3.2;
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = -R + (i + 0.5) * 2 * R / N, y = -R + (j + 0.5) * 2 * R / N; if (topAt(P, x, y)) { sx += x; sy += y; n++; } }
+  const P = prepFacets(F), bb = bboxOf(F.flatMap(f => f.pts)); let sx = 0, sy = 0, n = 0; const N = 160, w = bb[2] - bb[0], h = bb[3] - bb[1];
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = bb[0] + (i + 0.5) * w / N, y = bb[1] + (j + 0.5) * h / N; if (topAt(P, x, y)) { sx += x; sy += y; n++; } }
   return n ? [sx / n, sy / n] : [0, 0];
 }
 // Raster 128×128 um den Schwerpunkt; 8 Symmetrien (Drehen/Spiegeln) des Ziels werden akzeptiert
@@ -521,6 +521,7 @@ function updateHud() {
   $('matchFill').style.width = (S.match * 100).toFixed(1) + '%';
   $('matchMark').style.left = (THRESH * 100) + '%';
   $('undoBtn').disabled = !S.history.length || !!S.anim;
+  if (!S.history.length) $('undoBtn').classList.remove('glow');
   $('resetBtn').disabled = !S.history.length || !!S.anim;
   const mb = $('modeBtn'); mb.classList.toggle('on', S.mountain); mb.innerHTML = S.mountain ? '<b>⌃</b>Bergfalte' : '<b>⌄</b>Talfalte';
 }
@@ -576,6 +577,7 @@ function startAnim(sp, a, b, mountain, nf) {
 function finishAnim() {
   const A = S.anim; S.anim = null;
   buildPaper(S.F); S.snaps = snapPoints(S.F);
+  if (S.mode !== 'play') return; // z. B. Menü während der Animation geöffnet
   snd('pop', 1.3);
   evaluate(); updateHud();
   const L = curLevel();
@@ -734,6 +736,7 @@ cvEl.addEventListener('pointerdown', e => {
   else { const s = nearestSnap(sx, sy); ptr.start = s ? s.p : (snapToEdge(tp) || tp); }
 });
 cvEl.addEventListener('pointermove', e => {
+  if (S.mode !== 'play' || S.paused) return;
   const [sx, sy] = localXY(e);
   if (!ptr || ptr.id !== e.pointerId) { // Hover
     if (S.mode === 'play' && !S.anim) { const tp = unproj(sx, sy); if (S.pending && tp) { const d = [S.pending.b[0] - S.pending.a[0], S.pending.b[1] - S.pending.a[1]]; S.hover = Math.sign(sideOf(S.pending.a, d, tp)); } else S.hover = 0;
@@ -742,7 +745,7 @@ cvEl.addEventListener('pointermove', e => {
   }
   const dx = sx - ptr.sx, dy = sy - ptr.sy;
   if (!ptr.moved && dx * dx + dy * dy > 64) { ptr.moved = true; if (ptr.kind === 'maybe') { ptr.kind = 'line'; S.pending = null; S.hint = S.hint; } }
-  if (ptr.kind === 'orbit') { cam.tYaw = clamp(cam.tYaw - (sx - (ptr.lx || ptr.sx)) * 0.006, -0.7, 0.7); cam.tPitch = clamp(cam.tPitch - (sy - (ptr.ly || ptr.sy)) * 0.005, 0.18, 0.95); ptr.lx = sx; ptr.ly = sy; }
+  if (ptr.kind === 'orbit') { cam.tYaw = clamp(cam.tYaw - (sx - (ptr.lx ?? ptr.sx)) * 0.006, -0.7, 0.7); cam.tPitch = clamp(cam.tPitch - (sy - (ptr.ly ?? ptr.sy)) * 0.005, 0.18, 0.95); ptr.lx = sx; ptr.ly = sy; }
   else if (ptr.kind === 'line') {
     const r = resolveEnd(ptr.start, sx, sy); if (r) { ptr.end = r.p; ptr.endInfo = r; }
     const key = r && r.snap ? r.p.join(',') : r && r.angle ? 'a' + Math.round(Math.atan2(r.p[1] - ptr.start[1], r.p[0] - ptr.start[0]) * 100) : '';
@@ -752,6 +755,7 @@ cvEl.addEventListener('pointermove', e => {
 function endPointer(e) {
   if (!ptr || ptr.id !== e.pointerId) return;
   const p = ptr; ptr = null;
+  if (S.mode !== 'play' || S.paused) return;
   if (p.kind === 'line' && p.end) {
     const a = p.start, b = p.end;
     if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 0.12) return;
@@ -785,7 +789,8 @@ addEventListener('keydown', e => {
   keys[e.key] = true;
 });
 addEventListener('keyup', e => { keys[e.key] = false; });
-addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); sizeOverlay(); fitCamera(); });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+addEventListener('resize', () => { renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); renderer.setSize(innerWidth, innerHeight); sizeOverlay(); fitCamera(); });
 
 // ===================== Overlay zeichnen =====================
 function polyPath(pts, h) { octx.beginPath(); pts.forEach((p, i) => { const q = proj(p[0], p[1], h); i ? octx.lineTo(q[0], q[1]) : octx.moveTo(q[0], q[1]); }); octx.closePath(); }
@@ -845,7 +850,7 @@ function drawOverlay(dt) {
     } else if (S.pending) {
       drawFoldPreview(S.pending.a, S.pending.b, S.mountain ? '#ff9a7a' : '#8fd0ff', S.hover, S.mountain);
       dot(S.pending.a, 6, '#ffffff', '#3a2414'); dot(S.pending.b, 6, '#ffffff', '#3a2414');
-    } else if (S.hoverSnap) dot(S.hoverSnap.p, 7, null, '#f5c542');
+    } else if (S.hoverSnap && S.snaps.includes(S.hoverSnap)) dot(S.hoverSnap.p, 7, null, '#f5c542');
   }
   // Konfetti
   if (confetti.length) {
@@ -873,7 +878,7 @@ function frame(now) {
       const A = S.anim; A.t = Math.min(1, A.t + dt / A.dur);
       const e = A.t < 0.5 ? 2 * A.t * A.t : 1 - Math.pow(-2 * A.t + 2, 2) / 2;
       A.pivot.quaternion.setFromAxisAngle(A.axis, A.sign * Math.PI * e);
-      A.root.position.y = A.mountain ? A.reach * Math.sin(Math.PI * Math.min(1, A.t * 1.15)) * 1.02 + 0.01 : Math.sin(Math.PI * A.t) * 0.04;
+      A.root.position.y = A.mountain ? A.reach * Math.sin(Math.PI * e) * 1.05 + 0.01 : Math.sin(Math.PI * A.t) * 0.04;
       if (A.t >= 1) finishAnim();
     }
   }

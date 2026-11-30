@@ -260,9 +260,9 @@ const snd = (name, ...a) => { if (AC && AC[name]) AC[name](...a); };
 const SFX = {
   ctx: null, master: null, buf: null, eng: [],
   init() {
-    if (this.master || !AC) return;
+    if (!AC) return;
     const ctx = AC.getAudioContext();
-    if (!ctx) return;
+    if (this.master || !ctx) return;
     try {
       const len = Math.floor(ctx.sampleRate * 1.5), buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
       let b = 0;
@@ -392,7 +392,7 @@ function buildLevel(L) {
       case 'car': case 'sofa': case 'bench': case 'hbeet': case 'shed': cellsRect(o.x, o.y, o.w, o.h, setH(HEIGHTS[o.t])); break;
       case 'bin': cellsRect(o.x, o.y, 18, 18, setH(HEIGHTS.bin)); break;
       case 'gnome': cellsCircle(o.x, o.y, 0, 6, setH(HEIGHTS.gnome)); break;
-      case 'tramp': cellsCircle(o.x, o.y, o.r - 7, o.r + 1, setH(HEIGHTS.tramp)); break;
+      case 'tramp': cellsCircle(o.x, o.y, 0, o.r + 1, setH(HEIGHTS.tramp)); break;
       case 'thuja': case 'stone': cellsCircle(o.x, o.y, 0, o.r, setH(HEIGHTS[o.t])); break;
       case 'buddha': cellsCircle(o.x, o.y, 0, 13, setH(HEIGHTS.buddha)); break;
       case 'tree': cellsCircle(o.x, o.y, 0, o.trunk, setH(255)); break;
@@ -465,6 +465,7 @@ function spawnLeaves(n, R) {
     LS[a] = LS[b] = 1; LRC[a] = LRC[b] = 255;
     placed++;
   }
+  G.cnt[0] = G.cnt[1] = placed;
 }
 
 // ================= Spielzustand =================
@@ -643,7 +644,7 @@ function leafStep(dt) {
         const dl = solidH[ci - 1] > zl ? 40 : dPrev[ci - 1], dr = solidH[ci + 1] > zl ? 40 : dPrev[ci + 1];
         const du = solidH[ci - CW] > zl ? 40 : dPrev[ci - CW], dd = solidH[ci + CW] > zl ? 40 : dPrev[ci + CW];
         const ex = clamp((dl - dr) * 0.035, -0.45, 0.45), ey = clamp((du - dd) * 0.035, -0.45, 0.45);
-        if (Math.abs(ex) + Math.abs(ey) > 0.05) { x += ex; y += ey; }
+        if (Math.abs(ex) + Math.abs(ey) > 0.05) { if (solidH[(y >> 3) * CW + ((x + ex) >> 3)] <= zl) x += ex; if (solidH[((y + ey) >> 3) * CW + (x >> 3)] <= zl) y += ey; }
       }
     }
     for (let e = 0; e < ne; e++) {
@@ -820,7 +821,7 @@ function penalty(p, kind, n, txt) {
   p.pen += n; p.penLog[kind] += n;
   floatAt(p.x, p.y - 26, txt, '#ff5252');
   snd('hit'); G.shake = Math.max(G.shake, 4);
-  if (isHuman(p) && kind !== 'laerm') banner(txt, '', 1.2);
+  if (isHuman(p) && kind !== 'laerm' && kind !== 'raeum') banner(txt, '', 1.2);
 }
 function say(p, txt) { p.sayTxt = txt; p.sayT = 2.6; }
 function dump(p) {
@@ -849,7 +850,7 @@ function useSack(p) {
 function takeItem(p, type) {
   const it = ITEMS[type];
   snd('powerup');
-  if (type === 'akku') { p.battery = 1; p.heat = 0; p.over = false; }
+  if (type === 'akku') { p.battery = 1; p.batWarn = false; p.heat = 0; p.over = false; }
   else if (type === 'sack') p.item = 'sack';
   else { p.mode = type; p.modeT = it.dur; p.store = 0; }
   floatAt(p.x, p.y - 26, `${it.ic} ${it.name}!`, '#ffe082');
@@ -951,7 +952,7 @@ function aiThink(p) {
   if (!st) { A.pen[b] += 40; A.thinkT = 0.1; return; }
   A.aim = st.ang + rand(-1, 1) * (c.jitter || 0.2) * 0.5;
   A.th = lift ? 1 : rand(0.8, 1);
-  if (p.mode === 'rechen') { A.state = 'rake'; A.rakePhase = 0; A.rakeTarget = { x: clamp(cx + dx * 80, 10, WW - 10), y: clamp(cy + dy * 80, HOUSE_Y + 12, WH - 12) }; }
+  if (p.mode === 'rechen') { A.state = 'rake'; A.rakePhase = 0; A.rakeTarget = { x: side === 0 ? clamp(cx + dx * 80, 12, MID - 14) : clamp(cx + dx * 80, MID + 14, WW - 12), y: clamp(cy + dy * 80, HOUSE_Y + 12, WH - 12) }; }
   else A.state = 'blow';
   goTo(p, st.x, st.y);
   if (!A.tauntT || A.tauntT <= 0) A.tauntT = 0;
@@ -1317,7 +1318,7 @@ addEventListener('keydown', e => {
   SFX.init();
   if (e.code === 'KeyP' || e.code === 'Escape') { if (paused) resumeGame(); else pauseGame(); e.preventDefault(); return; }
   if (!$('ov').classList.contains('hidden') && (e.code === 'Enter' || e.code === 'NumpadEnter') && !e.repeat) {
-    const b = ovBox.querySelector('.btn:not(:disabled)'); if (b) { b.click(); e.preventDefault(); return; }
+    const ae = document.activeElement, b = (ae && ovBox.contains(ae) && ae.matches('button:not(:disabled)')) ? ae : ovBox.querySelector('.btn:not(:disabled)'); if (b) { b.click(); e.preventDefault(); return; }
   }
   if (G && (G.state === 'play' || G.state === 'count') && GAME_KEYS.has(e.code)) e.preventDefault();
   if (!keys[e.code]) pressed[e.code] = true;
@@ -1337,6 +1338,7 @@ function stickSet(el, k, x, y, cx, cy) {
 cv.addEventListener('pointerdown', e => {
   SFX.init();
   if (e.pointerType === 'touch') {
+    mouse.active = false;
     if (!isTouch) { isTouch = true; if (G) setHud(true); }
     if (!G || G.mode !== '1p') return;
     const k = e.clientX < W / 2 ? 'L' : 'R';
