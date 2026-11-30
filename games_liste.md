@@ -2,7 +2,7 @@
 
 Dieses Dokument enthält:
 1. **🚀 Engineering-Blueprint:** Schritt-für-Schritt-Anleitung & Code-Vorlage für die Konvertierung / Neuentwicklung von Spielen in **Three.js 3D** (kompatibel mit dem Repository-Stack).
-## 🧊 Bestehende 3D-Spiele (64 Spiele)
+## 🧊 Bestehende 3D-Spiele (66 Spiele)
 3. **⭐ Top 3D-Upgrade-Kandidaten (5 Spiele):** Die 2D-Spiele, bei denen ein 3D-Upgrade massiven spielerischen & visuellen Mehrwert liefert.
 4. **🚫 Entfernte 2D-Titel & Begründung:** Warum 55 Minigames (wie *Tetris*, *2048*, *Spire*, *Pixel Alchemy*) bewusst in 2D bleiben und nicht portiert werden sollten.
 
@@ -145,7 +145,7 @@ Alle 3D-Spiele in diesem Projekt laufen **ohne Build-Step**, direkt im Browser v
 
 ---
 
-## 🧊 Bestehende 3D-Spiele (64 Spiele)
+## 🧊 Bestehende 3D-Spiele (66 Spiele)
 
 Diese Spiele sind bereits vollumfänglich in **Three.js / WebGL** realisiert:
 
@@ -215,6 +215,8 @@ Diese Spiele sind bereits vollumfänglich in **Three.js / WebGL** realisiert:
 | 62 | 🎳 **Kellerbowling 3D** | [`games/kellerbowling.html`](games/kellerbowling.html) | `physics` | Three.js + cannon.js | 10-Pin-Bowling in einer schummrigen Neon-Kellerbahn (Kegel, Kugel, Pinsetter-Haube, Kugelrücklauf, Sofa, Stehtisch mit Bier, Hängelampe & Pokal in Blender modelliert, echte Maße: Kegel 38,1 cm, Kugel r 10,8 cm, Bahn 18,29 m): Kegel-Physik mit Kugel-/Quader-Hülle auf einer Ebene (Kegel bleiben statisch, bis die Kugel kommt – ~2 ms statt 450 ms Rechenzeit pro Sim-Sekunde), Pit & Rinne als Fall-Animation; drei Pendel-Anzeigen (Richtung, Schwung mit Perfekt-Fenster, Effet), Haken erst nach der Ölzone, Rinnen-Kugel („Pudel!“), Zeitlupe beim ersten Kegelkontakt, Verfolger- und Pin-Kamera, korrekte Wertung inkl. 10. Frame mit Selbsttest, prozedurales Klappern (gefiltertes Rauschen nach Aufprallgeschwindigkeit) & Roll-Grollen, 4 Nachbarbahnen als Kulisse. Upgrade-Shop „Tresen“: Bierdeckel-Grip, Magnesia, Schwere Kugel, Polierter Lack, Zielhilfe (bis zur Kurven-Vorschau), Stammtisch-Glück, gespeichert in `kellerbowling_save` |
 | 63 | 🚗 **Phantomstau 3D** | [`games/phantomstau.html`](games/phantomstau.html) | `sim` | Three.js | IDM-Verkehrssimulation auf Ringstrecke (Sugiyama-Experiment), Stauwellen im Raum-Zeit-Diagramm, Schatten-Sim „ohne dich“ für CO₂-Vergleich, 6 Level |
 | 64 | 🥾 **Wattführer 3D** | [`games/wattfuehrer.html`](games/wattfuehrer.html) | `sim` | Three.js | Seeded Heightmap-Watt mit verzweigten Prielen, Furten & Schlick; Echtzeit-Tide füllt zuerst die Priele (Wasser-Shader mit Schaumkante), Tiefe bestimmt Tempo & Gefahr; Gruppe per Ketten-Steering, Peilstab mit 15-Min-Prognose, Pricken, Pfeife; 6 Touren inkl. Nebel, Springflut & Nacht |
+| 65 | 📄 **Faltwerk 3D** | [`games/faltwerk.html`](games/faltwerk.html) | `puzzle` | Three.js | Flache Origami-Geometrie (Facetten mit konvexem Clipping, Spiegelung und Lagenreihenfolge), 180°-Faltanimation um die Faltachse, Fangpunkte und 22,5°-Winkelraster, Form-/Farbabgleich auf 128×128-Raster mit 8 Symmetrien, gemütliche Low-Poly-Schreibtischszene |
+| 66 | 🏔️ **Lawinenwart 3D** | [`games/lawinenwart.html`](games/lawinenwart.html) | `sim` | Three.js | Heightmap 64×64 mit flat-shaded Diorama, Schneedecken-Schichtmodell (Last, Bindung, Nässe durch Sonne und Temperatur, Triebschnee im Lee), zelluläre Lawinen mit Mitreißen und Ablagerung, InstancedMesh-Schneebrocken, Staubwolke, Skifahrer und Sessel, Tag-Nacht-Licht, Web-Audio-Explosionen |
 
 *(Zusätzliches 3D-Entwicklertool: [`git/index.html`](git/index.html) – GitHistory 3D Commit-Visualizer mit Shadern).*
 
@@ -234,9 +236,9 @@ Diese 5 Spiele sind aktuell in 2D umgesetzt, profitieren jedoch **enorm von eine
 
 ---
 
-## 🚫 Warum 61 Spiele bewusst in 2D bleiben (Entfernungs-Begründung)
+## 🚫 Warum 67 Spiele bewusst in 2D bleiben (Entfernungs-Begründung)
 
-Die restlichen 61 Spiele wurden aus der 3D-Kandidatenliste entfernt, da eine 3D-Konvertierung dem Gameplay schaden würde oder keinen Sinn ergibt:
+Die restlichen 67 Spiele wurden aus der 3D-Kandidatenliste entfernt, da eine 3D-Konvertierung dem Gameplay schaden würde oder keinen Sinn ergibt:
 
 1. **Reine Gitter- & Zahlenspiele (Grid Classics & Terminal Roguelikes):**
    - *2048, Tetris, Snake, Breakout, Doodle Jump, Frogger, Memory Match, HEAP//BREACH (`games/heapbreach.html`), Bubble Fusion (`games/bubblefusion.html`)*  
@@ -293,3 +295,27 @@ Die restlichen 61 Spiele wurden aus der 3D-Kandidatenliste entfernt, da eine 3D-
 16. **Wellenfeld-Simulation im Gebäudeschnitt:**
    - *Hellhörig (`games/hellhoerig.html`)*  
    *Begründung:* Das Spiel ist ein Querschnitt durchs Mietshaus, auf dem eine echte 2D-Wellengleichung (160×100 Zellen, mehrere Substeps pro Frame) live als Heatmap läuft. Gerade die flache Schnittansicht macht sichtbar, wie Schall an Ziegelwänden reflektiert, durch Holzdielen nach unten sickert und durchs Treppenhaus wandert – und wo Teppich oder Regal ihn bremsen. Eine 3D-Ansicht würde Wände und Decken vor das Wellenfeld schieben, und eine 3D-Wellengleichung bräuchte bei gleicher Auflösung das Hundertfache an Rechenzeit, ohne dem Dämm-Puzzle etwas hinzuzufügen.
+
+17. **Netzwerk- & Gerüchte-Puzzles:**
+   - *Dorftratsch (`games/dorftratsch.html`)*  
+   *Begründung:* Das Spiel ist ein lesbarer Graph: Beziehungslinien, Tagespläne und vor allem der Text der Sprechblasen, der sich bei jeder Weitergabe sichtbar verändert, müssen auf einen Blick lesbar sein. Eine handgezeichnete Draufsicht-Karte zeigt, wer wann wo mit wem redet, klarer als jede 3D-Kamera; Perspektive, Verdeckung und Kamerasteuerung würden das Puzzle nur schwerer lesbar machen.
+
+18. **Audio-Schnitt- & Werkbank-Puzzles:**
+   - *Bandsalat (`games/bandsalat.html`)*  
+   *Begründung:* Das Spiel ist ein Präzisionswerkzeug auf einer Zeitachse: Schnitte auf wenige Millisekunden genau an Wort- und Silbengrenzen verlangen eine flache, skalierbare Wellenform-Lupe ohne Perspektive, und Schnipselkorb und Sendeband sind DOM-Listen mit Drag & Drop. 3D-Spulen wären nur Deko und würden Lesbarkeit, Touch-Bedienung und Schnittgenauigkeit verschlechtern.
+
+19. **Action-Duelle in der Draufsicht:**
+   - *Laubbläser-Duell (`games/laubblaeser.html`)*  
+   *Begründung:* Das Spiel lebt von tausenden Laub-Partikeln auf einem 2D-Windfeld (Advektion, Hecken-Höhen, Haufenbildung) – in der Draufsicht sieht man jede Heckenlücke, jeden Laubhaufen und das Tauziehen um jedes Blatt auf einen Blick. Eine 3D-Kamera würde Lücken und Haufen verdecken und kostet Leistung, die hier in die Partikelzahl fließt.
+
+20. **Lese- & Deduktionsspiele:**
+   - *Sitzplatz-Poker (`games/sitzplatzpoker.html`)*  
+   *Begründung:* Das ganze Spiel lebt davon, winzige Gesten (Handy weg, Reißverschluss zu, Blick zur Tür) sofort zu erkennen. Der 2D-Querschnitt zeigt alle Sitzenden frontal und gleichzeitig, ohne Verdeckung durch Kamerawinkel oder Perspektive – in 3D würden genau diese Tells kleiner, verdeckter und schwerer lesbar.
+
+21. **Licht- & Wachstums-Puzzles:**
+   - *Rankhilfe (`games/rankhilfe.html`)*  
+   *Begründung:* Das Spiel ist eine Seitenansicht wie ein Schnitt durch einen Raum: Lichtstrahlen, Spiegelwinkel, Schatten und durchhängende Triebe müssen exakt in einer Ebene lesbar und mit Maus/Finger präzise justierbar sein. Das 2D-Raytracing auf einem Lichtgitter und die Knotenketten-Physik der Pflanze bleiben so übersichtlich, schnell und auch auf dem Handy gut bedienbar – eine dritte Dimension würde das Ausrichten von Einfalls- und Ausfallswinkel nur verschleiern.
+
+22. **Chat- & Handy-Simulationen:**
+   - *Was letzte Preis? (`games/letzterpreis.html`)*  
+   *Begründung:* Das Spiel ist ein simuliertes Smartphone – Chats, Tipp-Indikatoren, Lesebestätigungen, Banner und Formulare sind reine DOM-UI. Der Kern ist Text, Verhandlung und Betrugserkennung; 3D würde nichts beitragen, nur Lesbarkeit und Mobile-Performance kosten.
