@@ -302,7 +302,10 @@ const ArcadeCore = (() => {
     'grillmeister': 'grillmeister_best',
     'amtsschimmel': 'amtsschimmel_best',
     'gassichaos': 'gassichaos_best',
-    'winterdienst': 'winterdienst_best'
+    'winterdienst': 'winterdienst_best',
+    'eisstock': 'eisstock_wins',
+    'faellkerbe': 'faellkerbe_best',
+    'greifautomat': 'greifautomat_best'
   };
 
   function getScore(gameKey) {

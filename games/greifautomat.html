@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Greifautomat 3D</title>
+<meta name="description" content="Kirmes-Greifautomat mit echter Physik: Greifer zielen, aus der Seitenansicht die Tiefe prüfen, zupacken – und hoffen, dass das Plüschtier nicht abrutscht.">
+<meta name="keywords" content="Greifautomat, Kranspiel, Claw Machine, Kirmes, Plüschtier, 3D, Browser Spiel, Three.js, cannon.js">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#1a1030">
+<link rel="canonical" href="https://rwpxe.com/games/greifautomat.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Greifautomat 3D">
+<meta property="og:description" content="Zielen, zupacken, zittern: der Kirmes-Kranautomat mit echter Physik.">
+<meta property="og:locale" content="de_DE">
+<script defer src="https://umami.rwpxe.com/script.js" data-website-id="cb5d0067-4455-44c8-a10b-fe5432756eea"></script>
+<link rel="icon" type="image/x-icon" href="../src/favicon.ico">
+<script src="../src/arcade-core.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/cannon.js/0.6.2/cannon.min.js"></script>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #1a1030; color: #f5efff;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; user-select: none; -webkit-user-select: none; }
+  #view { position: fixed; inset: 0; z-index: 1; }
+  #view canvas { display: block; width: 100%; height: 100%; outline: none; touch-action: none; }
+  .back-btn { position: fixed; top: calc(12px + env(safe-area-inset-top)); left: calc(12px + env(safe-area-inset-left)); z-index: 50;
+    color: #f3e8ff; text-decoration: none; font-weight: 700; font-size: 0.9rem; background: rgba(30, 16, 54, 0.82); border: 1px solid rgba(216, 180, 254, 0.45);
+    padding: 0 16px; min-height: 44px; display: inline-flex; align-items: center; border-radius: 999px; }
+  .back-btn:hover { background: #7e22ce; color: #fff; }
+  .top-actions { position: fixed; top: calc(12px + env(safe-area-inset-top)); right: calc(12px + env(safe-area-inset-right)); z-index: 50; display: flex; gap: 8px; }
+  .action-btn { background: rgba(30, 16, 54, 0.82); border: 1px solid rgba(255,255,255,0.2); color: #f5efff; padding: 0 12px; min-height: 44px; min-width: 44px;
+    border-radius: 999px; cursor: pointer; font-size: 0.95rem; font-weight: 700; }
+  .action-btn:hover { background: rgba(126, 34, 206, 0.6); }
+  #hud { position: fixed; top: calc(12px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 20; display: flex; gap: 8px; pointer-events: none; }
+  .pill { background: rgba(30, 16, 54, 0.82); border: 1px solid rgba(255,255,255,0.16); border-radius: 14px; padding: 5px 12px; text-align: center; min-width: 74px; }
+  .pill .k { font-size: 0.62rem; letter-spacing: 0.08em; text-transform: uppercase; color: #c4b5fd; font-weight: 800; }
+  .pill .v { font-size: 1.15rem; font-weight: 900; color: #fde68a; }
+  .pill.warn .v { color: #fca5a5; }
+  #luck { position: fixed; top: calc(72px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 20; pointer-events: none; font-weight: 900; font-size: 0.85rem;
+    padding: 4px 14px; border-radius: 999px; background: linear-gradient(90deg, #f59e0b, #ef4444); color: #fff; display: none; box-shadow: 0 0 18px #f59e0b; }
+  #luck.show { display: block; animation: blink 0.6s infinite alternate; }
+  @keyframes blink { from { opacity: 1; } to { opacity: 0.55; } }
+
+  #pad { position: fixed; left: calc(16px + env(safe-area-inset-left)); bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 25; display: none;
+    grid-template-columns: 54px 54px 54px; grid-template-rows: 54px 54px 54px; gap: 4px; }
+  #pad.show { display: grid; }
+  .pb { border-radius: 14px; border: 1px solid rgba(255,255,255,0.25); background: rgba(30, 16, 54, 0.85); color: #fff; font-size: 1.3rem; font-weight: 900; cursor: pointer; touch-action: none; }
+  .pb:active, .pb.held { background: rgba(168, 85, 247, 0.6); }
+  #right { position: fixed; right: calc(16px + env(safe-area-inset-right)); bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 25; display: flex; flex-direction: column; gap: 10px; align-items: flex-end; }
+  .bigbtn { border-radius: 50%; width: 96px; height: 96px; border: 4px solid #fecaca; background: radial-gradient(circle at 35% 30%, #fb7185, #be123c 70%); color: #fff;
+    font-weight: 900; font-size: 1rem; cursor: pointer; box-shadow: 0 8px 0 #7f1d1d, 0 12px 24px rgba(0,0,0,0.4); touch-action: none; display: none; }
+  .bigbtn.show { display: block; }
+  .bigbtn:active { transform: translateY(5px); box-shadow: 0 3px 0 #7f1d1d; }
+  .coinbtn { border-radius: 16px; padding: 12px 18px; border: 2px solid #fde68a; background: linear-gradient(180deg, #fbbf24, #d97706); color: #3b1d02; font-weight: 900; font-size: 1rem; cursor: pointer; display: none; box-shadow: 0 0 22px rgba(251,191,36,0.55); }
+  .coinbtn.show { display: block; animation: blink 0.7s infinite alternate; }
+  .smallbtn { border-radius: 14px; padding: 10px 14px; border: 1px solid rgba(255,255,255,0.3); background: rgba(30, 16, 54, 0.85); color: #fff; font-weight: 800; font-size: 0.85rem; cursor: pointer; }
+  .smallbtn.on { background: #7e22ce; border-color: #d8b4fe; }
+  #hint { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 20; pointer-events: none; font-size: 0.78rem;
+    white-space: nowrap; background: rgba(30, 16, 54, 0.78); border-radius: 999px; padding: 5px 14px; }
+  #hint kbd { background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.22); border-radius: 5px; padding: 0 5px; font-family: inherit; font-weight: 700; }
+  #toast { position: fixed; left: 50%; top: 28%; transform: translate(-50%, -50%); z-index: 30; pointer-events: none; text-align: center;
+    font-size: clamp(1.4rem, 4vw, 2.4rem); font-weight: 900; color: #fff; text-shadow: 0 4px 18px rgba(0,0,0,0.65); opacity: 0; transition: opacity 0.25s; }
+  #toast small { display: block; font-size: 0.5em; color: #fde68a; margin-top: 4px; }
+  .overlay { position: fixed; inset: 0; z-index: 60; display: none; align-items: center; justify-content: center; background: rgba(12, 6, 24, 0.55); backdrop-filter: blur(3px); padding: 16px; }
+  .overlay.show { display: flex; }
+  .box { width: min(520px, 100%); max-height: calc(100vh - 32px); overflow: auto; background: linear-gradient(180deg, rgba(46, 22, 82, 0.97), rgba(24, 12, 44, 0.97));
+    border: 1px solid rgba(216, 180, 254, 0.5); border-radius: 20px; padding: 22px 24px; text-align: center; box-shadow: 0 20px 60px rgba(0,0,0,0.5); }
+  .box h1 { margin: 0 0 6px; font-size: 1.8rem; } .box h2 { margin: 0 0 6px; font-size: 1.35rem; }
+  .box p { margin: 8px 0; font-size: 0.92rem; line-height: 1.45; color: #ddd6fe; }
+  .big { width: 100%; margin-top: 12px; padding: 14px; border: 0; border-radius: 14px; font-size: 1.08rem; font-weight: 800; cursor: pointer; color: #2a1405; background: linear-gradient(90deg, #fbbf24, #f472b6); }
+  .big.sec { background: rgba(255,255,255,0.08); color: #ede9fe; border: 1px solid rgba(255,255,255,0.25); font-size: 0.95rem; padding: 11px; }
+  .prizes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 10px 0; }
+  .prize { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.14); border-radius: 10px; padding: 6px 2px; font-size: 0.72rem; font-weight: 700; color: #ddd6fe; }
+  .prize b { display: block; font-size: 1.3rem; }
+  .help-list { text-align: left; font-size: 0.87rem; color: #ddd6fe; line-height: 1.5; padding-left: 18px; margin: 6px 0; }
+  @media (max-width: 700px) { #hint { display: none; } .bigbtn { width: 84px; height: 84px; } #pad { grid-template-columns: 50px 50px 50px; grid-template-rows: 50px 50px 50px; } }
+  @media (max-width: 480px) { #hud { top: calc(64px + env(safe-area-inset-top)); } #luck { top: calc(124px + env(safe-area-inset-top)); } .pill { min-width: 62px; padding: 4px 8px; } }
+</style>
+</head>
+<body>
+<div id="view"></div>
+<a class="back-btn" href="../index.html">← Arcade</a>
+<div class="top-actions">
+  <button class="action-btn" id="helpBtn" title="Anleitung (H)">?</button>
+  <button class="action-btn" id="muteBtn" title="Ton (M)">🔊</button>
+</div>
+<div id="hud">
+  <div class="pill"><div class="k">Münzen</div><div class="v" id="hCoins">10</div></div>
+  <div class="pill"><div class="k">Punkte</div><div class="v" id="hPts">0</div></div>
+  <div class="pill" id="timePill"><div class="k">Zeit</div><div class="v" id="hTime">–</div></div>
+</div>
+<div id="luck">⚡ POWER-GRIFF! ⚡</div>
+<div id="pad">
+  <span></span><button class="pb" data-k="up">▲</button><span></span>
+  <button class="pb" data-k="left">◀</button><span></span><button class="pb" data-k="right">▶</button>
+  <span></span><button class="pb" data-k="down">▼</button><span></span>
+</div>
+<div id="right">
+  <button class="smallbtn" id="viewBtn">👁 Seitenblick (C)</button>
+  <button class="coinbtn" id="coinBtn">🪙 Münze einwerfen</button>
+  <button class="bigbtn" id="dropBtn">GREIFEN</button>
+</div>
+<div id="hint"></div>
+<div id="toast"></div>
+
+<div class="overlay show" id="menu">
+  <div class="box">
+    <h1>🧸 Greifautomat 3D</h1>
+    <p>Der „Greifkönig“ auf der Kirmes: Du hast <b>10 Münzen</b>. Fahr den Greifer über ein Plüschtier, prüf die Tiefe aus der <b>Seitenansicht</b> und drück auf <b>Greifen</b>. Mittig gegriffen hält es besser – schräg gegriffen rutscht es gern wieder raus.</p>
+    <div class="prizes" id="prizeList"></div>
+    <p id="bestLbl" style="color:#fde68a;font-weight:800"></p>
+    <button class="big" id="startBtn">Los geht's!</button>
+    <button class="big sec" id="howBtn">Anleitung</button>
+  </div>
+</div>
+<div class="overlay" id="help">
+  <div class="box">
+    <h2>So funktioniert's</h2>
+    <ul class="help-list">
+      <li><b>Münze einwerfen:</b> Enter oder 🪙. Dann hast du <b>15 Sekunden</b> zum Zielen.</li>
+      <li><b>Steuern:</b> Pfeiltasten / WASD oder das Steuerkreuz. ◀ ▶ = links/rechts, ▲ ▼ = nach hinten/vorne.</li>
+      <li><b>Seitenblick (C):</b> Aus der Front kann man die Tiefe schlecht schätzen – geh wie im echten Leben zur Seite.</li>
+      <li><b>Greifen (Leertaste):</b> Der Greifer senkt sich, packt zu, hebt an und bringt die Beute zum Ausgabeschacht vorne links.</li>
+      <li>Je <b>mittiger</b> und <b>tiefer</b> der Greifer ein Tier umfasst, desto sicherer hält es. Flache Frösche und der glatte Goldstern rutschen leichter.</li>
+      <li>Leuchtet <b>POWER-GRIFF</b>, packt der Greifer diesmal besonders fest zu.</li>
+      <li>Der <b>Goldstern</b> bringt 100 Punkte und 3 Bonusmünzen. Tiere, die man in den Schacht schubst, zählen auch!</li>
+    </ul>
+    <button class="big" id="helpClose">Verstanden</button>
+  </div>
+</div>
+<div class="overlay" id="endBox">
+  <div class="box">
+    <h2 id="endTitle">Alle Münzen verspielt!</h2>
+    <p id="endText"></p>
+    <div class="prizes" id="endPrizes"></div>
+    <button class="big" id="againBtn">Neue Runde</button>
+  </div>
+</div>
+
+<script>
+'use strict';
+const AC = window.ArcadeCore || null;
+// Einheiten: 1 = 10 cm (Dezimeter) – kleine Körper bleiben in cannon.js so stabil
+const G_ACC = 98.2;
+const BOX = { x0: -5, x1: 5, z0: -4, z1: 4, top: 9 };
+const CHUTE = { x0: -5, x1: -2.6, z0: 1.5, z1: 4, wallH: 1.3 };
+const HOME = { x: (CHUTE.x0 + CHUTE.x1) / 2 + 0.1, z: (CHUTE.z0 + CHUTE.z1) / 2 };
+const CLAW_TOP = 7.6, MOVE_SPEED = 2.6, DROP_SPEED = 3.4, LIFT_SPEED = 2.8, TRY_TIME = 15;
+const FINGER_L = 1.0, HUB_R = 0.32;
+const GROUND_Y = -10.6;
+const PHYS_DT = 1 / 120;
+const GRP = { STATIC: 1, PRIZE: 2, FINGER: 4 };
+const TYPES = {
+  ente:    { name: 'Ente', emoji: '🐤', pts: 10, grip: 1.0, n: 6 },
+  teddy:   { name: 'Teddy', emoji: '🧸', pts: 20, grip: 0.92, n: 6 },
+  katze:   { name: 'Katze', emoji: '🐱', pts: 20, grip: 0.9, n: 5 },
+  hase:    { name: 'Hase', emoji: '🐰', pts: 25, grip: 0.92, n: 4 },
+  pinguin: { name: 'Pinguin', emoji: '🐧', pts: 30, grip: 0.85, n: 3 },
+  frosch:  { name: 'Frosch', emoji: '🐸', pts: 40, grip: 0.72, n: 3 },
+  stern:   { name: 'Goldstern', emoji: '⭐', pts: 100, grip: 0.66, n: 1 }
+};
+
+// =====================================================================
+//  Renderer & Szene
+// =====================================================================
+const view = document.getElementById('view');
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.1;
+view.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x150c2a);
+scene.fog = new THREE.Fog(0x150c2a, 60, 420);
+const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 1500);
+const srgb = h => new THREE.Color(h).convertSRGBToLinear();
+const mat = (h, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: srgb(h), roughness: 0.7 }, o));
+function canvasTex(w, h, draw, rep) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); }
+  return t;
+}
+function roundedBox(w, h, d, r) {
+  const rr = Math.max(0.001, Math.min(r * 0.9, (w - 2 * r) * 0.49, (h - 2 * r) * 0.49));
+  const s = new THREE.Shape(), W = w - 2 * r, H = h - 2 * r, x = -W / 2, y = -H / 2;
+  s.moveTo(x + rr, y); s.lineTo(x + W - rr, y); s.quadraticCurveTo(x + W, y, x + W, y + rr); s.lineTo(x + W, y + H - rr); s.quadraticCurveTo(x + W, y + H, x + W - rr, y + H);
+  s.lineTo(x + rr, y + H); s.quadraticCurveTo(x, y + H, x, y + H - rr); s.lineTo(x, y + rr); s.quadraticCurveTo(x, y, x + rr, y);
+  const g = new THREE.ExtrudeGeometry(s, { depth: Math.max(0.001, d - 2 * r), bevelEnabled: true, bevelThickness: r, bevelSize: r, bevelSegments: 3, curveSegments: 6 });
+  g.translate(0, 0, -(d - 2 * r) / 2); return g;
+}
+// Umgebung für Spiegelungen (Vertexfarben-Kugel, zuverlässig auf allen GPUs)
+(function env() {
+  const g = new THREE.SphereGeometry(50, 32, 16), p = g.attributes.position, cols = [];
+  const top = new THREE.Color(0x120a26), mid = new THREE.Color(0x4c1d95), hor = new THREE.Color(0xf472b6), low = new THREE.Color(0x2a1745), c = new THREE.Color();
+  for (let i = 0; i < p.count; i++) {
+    const h = p.getY(i) / 50, a = Math.atan2(p.getZ(i), p.getX(i));
+    if (h < 0) c.copy(low); else if (h < 0.2) c.copy(hor).lerp(mid, h / 0.2); else c.copy(mid).lerp(top, Math.min(1, (h - 0.2) / 0.6));
+    if (h > -0.05 && h < 0.3) c.lerp(new THREE.Color(0xfde68a), 0.25 * Math.max(0, Math.sin(a * 7)));
+    cols.push(c.r, c.g, c.b);
+  }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+  const es = new THREE.Scene(); es.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
+  const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(es, 0.04).texture; pm.dispose();
+})();
+scene.add(new THREE.HemisphereLight(0x8b7cf6, 0x2a1a30, 0.45));
+const key = new THREE.DirectionalLight(0xffe4f1, 0.7); key.position.set(30, 60, 50); key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048); Object.assign(key.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 5, far: 160 }); key.shadow.bias = -0.0005;
+scene.add(key);
+const inLight = new THREE.PointLight(0xffd6f5, 1.6, 26, 2); inLight.position.set(0, 8.5, 1); scene.add(inLight);
+const inLight2 = new THREE.PointLight(0x7dd3fc, 0.8, 18, 2); inLight2.position.set(3.5, 6, -3.5); scene.add(inLight2);
+
+// =====================================================================
+//  Texturen
+// =====================================================================
+const furTex = canvasTex(128, 128, (g, w, h) => {
+  g.fillStyle = '#808080'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 2500; i++) { const v = 90 + Math.random() * 90 | 0; g.strokeStyle = `rgb(${v},${v},${v})`; g.lineWidth = 1; const x = Math.random() * w, y = Math.random() * h, a = Math.random() * 7; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * 3, y + Math.sin(a) * 3); g.stroke(); }
+}, [3, 3]);
+furTex.encoding = THREE.LinearEncoding;
+const fur = (h, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: srgb(h), roughness: 0.95, bumpMap: furTex, bumpScale: 0.02 }, o));
+const asphaltTex = canvasTex(512, 512, (g, w, h) => {
+  g.fillStyle = '#26222e'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 9000; i++) { const v = 25 + Math.random() * 40 | 0; g.fillStyle = `rgb(${v},${v - 3},${v + 6})`; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
+}, [30, 30]);
+
+// =====================================================================
+//  Plüschtier-Modelle (Grafik + Kugel-Verbund für die Physik)
+// =====================================================================
+const black = mat(0x0b0b10, { roughness: 0.15, metalness: 0.2 });
+const whiteGloss = new THREE.MeshBasicMaterial({ color: 0xffffff });
+function S(r, m, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1, seg = 16) {
+  const o = new THREE.Mesh(new THREE.SphereGeometry(r, seg, Math.max(8, seg * 0.75 | 0)), m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.castShadow = true; return o;
+}
+function eyes(g, x, y, z, r = 0.07) {
+  for (const s of [-1, 1]) { g.add(S(r, black, s * x, y, z, 1, 1, 0.7, 10)); const hl = S(r * 0.32, whiteGloss, s * x + r * 0.3, y + r * 0.35, z + r * 0.5, 1, 1, 1, 6); hl.castShadow = false; g.add(hl); }
+}
+function makePlush(type) {
+  const g = new THREE.Group();
+  let shapes = [];
+  if (type === 'teddy') {
+    const b = fur(0x9a6a3e), l = fur(0xe2c08f);
+    g.add(S(0.45, b, 0, 0, 0, 1, 1.08, 0.92)); g.add(S(0.3, l, 0, -0.02, 0.24, 1, 1.1, 0.5));
+    g.add(S(0.38, b, 0, 0.66, 0)); for (const s of [-1, 1]) { g.add(S(0.14, b, s * 0.28, 0.98, 0)); g.add(S(0.08, l, s * 0.28, 0.98, 0.07, 1, 1, 0.5)); }
+    g.add(S(0.16, l, 0, 0.57, 0.31, 1.1, 0.9, 0.8)); g.add(S(0.06, black, 0, 0.63, 0.44, 1.2, 0.9, 0.8)); eyes(g, 0.14, 0.75, 0.3, 0.055);
+    for (const s of [-1, 1]) { const a = S(0.15, b, s * 0.42, 0.1, 0.08, 1, 1.7, 1); a.rotation.z = s * 0.7; g.add(a); const leg = S(0.17, b, s * 0.22, -0.38, 0.18, 1, 1, 1.5); g.add(leg); g.add(S(0.1, l, s * 0.22, -0.4, 0.42, 1, 1, 0.4)); }
+    const bow = mat(0xdc2626, { roughness: 0.5 });
+    for (const s of [-1, 1]) { const c = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.18, 10), bow); c.rotation.z = s * Math.PI / 2; c.position.set(s * 0.09, 0.36, 0.36); g.add(c); }
+    g.add(S(0.05, bow, 0, 0.36, 0.38));
+    shapes = [[0.45, 0, 0, 0], [0.38, 0, 0.66, 0]];
+  } else if (type === 'ente') {
+    const y = fur(0xfacc15), o = mat(0xf97316, { roughness: 0.6 });
+    g.add(S(0.46, y, 0, 0, 0, 1, 0.9, 1.15)); g.add(S(0.32, y, 0, 0.5, 0.22));
+    g.add(S(0.15, o, 0, 0.45, 0.52, 1.3, 0.45, 1.2)); eyes(g, 0.13, 0.58, 0.45, 0.05);
+    for (const s of [-1, 1]) { const w = S(0.24, y, s * 0.43, 0.05, -0.05, 0.35, 0.75, 1.1); w.rotation.z = s * 0.3; g.add(w); g.add(S(0.12, o, s * 0.18, -0.38, 0.22, 1.2, 0.35, 1.5)); }
+    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.3, 10), y); tail.rotation.x = -2.2; tail.position.set(0, 0.18, -0.55); g.add(tail);
+    shapes = [[0.46, 0, 0, 0], [0.32, 0, 0.5, 0.22]];
+  } else if (type === 'katze') {
+    const c = fur(0xf0a35c), w = fur(0xfff3e2), pink = mat(0xf9a8d4, { roughness: 0.6 });
+    g.add(S(0.42, c, 0, 0, 0, 1, 1.05, 0.95)); g.add(S(0.27, w, 0, 0, 0.25, 1, 1.1, 0.5));
+    g.add(S(0.38, c, 0, 0.62, 0, 1.08, 0.95, 1)); g.add(S(0.17, w, 0, 0.53, 0.29, 1.2, 0.8, 0.7));
+    for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.26, 4), c); e.position.set(s * 0.22, 0.98, 0); e.rotation.z = -s * 0.25; g.add(e); const ei = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.16, 4), pink); ei.position.set(s * 0.21, 0.96, 0.05); ei.rotation.z = -s * 0.25; g.add(ei); }
+    for (const s of [-1, 1]) { const ey = S(0.065, mat(0x22c55e, { roughness: 0.2 }), s * 0.14, 0.7, 0.31, 1, 1.2, 0.6, 10); g.add(ey); g.add(S(0.03, black, s * 0.14, 0.7, 0.35, 0.6, 1.4, 0.5, 8)); }
+    g.add(S(0.045, pink, 0, 0.6, 0.39, 1.3, 0.8, 0.8));
+    const wm = mat(0x333333);
+    for (const s of [-1, 1]) for (const dy of [-0.03, 0.03]) { const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.35, 4), wm); wh.rotation.z = Math.PI / 2 + s * dy * 4; wh.position.set(s * 0.25, 0.56 + dy, 0.36); g.add(wh); }
+    for (const s of [-1, 1]) g.add(S(0.15, c, s * 0.22, -0.36, 0.2, 1, 0.9, 1.4));
+    const tail = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(0, -0.2, -0.35), new THREE.Vector3(0.1, 0.05, -0.6), new THREE.Vector3(0.25, 0.4, -0.55), new THREE.Vector3(0.3, 0.55, -0.4)]), 16, 0.07, 8), c);
+    g.add(tail);
+    shapes = [[0.42, 0, 0, 0], [0.38, 0, 0.62, 0]];
+  } else if (type === 'hase') {
+    const wv = fur(0xf5f0f6), p = fur(0xf9a8d4);
+    g.add(S(0.4, wv, 0, 0, 0, 1, 1.05, 1)); g.add(S(0.34, wv, 0, 0.58, 0.04));
+    for (const s of [-1, 1]) { const e = S(0.12, wv, s * 0.14, 1.12, -0.02, 0.9, 3.0, 0.55); e.rotation.z = -s * 0.18; g.add(e); const ei = S(0.07, p, s * 0.14, 1.12, 0.04, 0.8, 3.0, 0.3); ei.rotation.z = -s * 0.18; g.add(ei); }
+    eyes(g, 0.13, 0.66, 0.3, 0.055); g.add(S(0.05, p, 0, 0.56, 0.37, 1.3, 0.9, 0.8));
+    for (const s of [-1, 1]) { g.add(S(0.1, p, s * 0.2, 0.5, 0.28, 1.2, 0.8, 0.5)); g.add(S(0.15, wv, s * 0.2, -0.34, 0.24, 1, 0.8, 1.5)); }
+    g.add(S(0.14, fur(0xffffff), 0, -0.05, -0.42));
+    shapes = [[0.4, 0, 0, 0], [0.34, 0, 0.58, 0.04]];
+  } else if (type === 'pinguin') {
+    const b = fur(0x1f2937), wv = fur(0xf8fafc), o = mat(0xf59e0b, { roughness: 0.5 });
+    g.add(S(0.42, b, 0, 0.1, 0, 1, 1.4, 0.95)); g.add(S(0.33, wv, 0, 0.0, 0.18, 1, 1.35, 0.7));
+    g.add(S(0.2, wv, 0, 0.56, 0.22, 1.2, 0.9, 0.6)); eyes(g, 0.11, 0.6, 0.36, 0.05);
+    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.2, 10), o); beak.rotation.x = Math.PI / 2; beak.position.set(0, 0.5, 0.45); g.add(beak);
+    for (const s of [-1, 1]) { const f = S(0.18, b, s * 0.42, 0.05, 0, 0.3, 1.1, 0.7); f.rotation.z = s * 0.25; g.add(f); g.add(S(0.12, o, s * 0.15, -0.48, 0.18, 1, 0.35, 1.6)); }
+    shapes = [[0.4, 0, -0.1, 0], [0.33, 0, 0.42, 0]];
+  } else if (type === 'frosch') {
+    const gr = fur(0x4ade80), lb = fur(0xd9f99d), red = mat(0xbe123c, { roughness: 0.5 });
+    g.add(S(0.5, gr, 0, 0, 0, 1.25, 0.65, 1.05)); g.add(S(0.38, lb, 0, -0.06, 0.2, 1.2, 0.5, 0.7));
+    for (const s of [-1, 1]) { g.add(S(0.17, gr, s * 0.28, 0.32, 0.18)); g.add(S(0.1, mat(0xffffff, { roughness: 0.3 }), s * 0.28, 0.36, 0.3, 1, 1, 0.6)); g.add(S(0.055, black, s * 0.28, 0.37, 0.36, 1, 1, 0.5, 8)); }
+    const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.02, 6, 18, Math.PI), red); mouth.rotation.set(0, 0, Math.PI); mouth.position.set(0, 0.12, 0.47); mouth.rotation.x = -0.4; g.add(mouth);
+    for (const s of [-1, 1]) { g.add(S(0.17, gr, s * 0.5, -0.2, 0.22, 1.3, 0.5, 1)); g.add(S(0.19, gr, s * 0.45, -0.22, -0.3, 1.4, 0.5, 1.2)); }
+    shapes = [[0.34, -0.22, 0, 0], [0.34, 0.22, 0, 0]];
+  } else if (type === 'stern') {
+    const st = new THREE.Shape();
+    for (let i = 0; i < 10; i++) { const a = Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 0.27 : 0.6; const x = Math.cos(a) * r, y = Math.sin(a) * r; i ? st.lineTo(x, y) : st.moveTo(x, y); }
+    const geo = new THREE.ExtrudeGeometry(st, { depth: 0.22, bevelEnabled: true, bevelThickness: 0.11, bevelSize: 0.1, bevelSegments: 4 }); geo.translate(0, 0, -0.11);
+    const gold = new THREE.MeshStandardMaterial({ color: srgb(0xfbbf24), metalness: 0.75, roughness: 0.28, bumpMap: furTex, bumpScale: 0.01, emissive: 0x3a2400 });
+    const m = new THREE.Mesh(geo, gold); m.castShadow = true; g.add(m);
+    eyes(g, 0.12, 0.08, 0.24, 0.055);
+    const smile = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.018, 6, 16, Math.PI), black); smile.rotation.z = Math.PI; smile.position.set(0, -0.06, 0.24); g.add(smile);
+    for (const s of [-1, 1]) g.add(S(0.05, mat(0xfb7185, { transparent: true, opacity: 0.7 }), s * 0.22, -0.02, 0.23, 1, 0.7, 0.4));
+    shapes = [[0.36, 0, 0.05, 0], [0.2, 0, 0.42, 0], [0.2, 0.36, 0.1, 0], [0.2, -0.36, 0.1, 0]];
+  }
+  g.traverse(o => { if (o.isMesh) o.receiveShadow = true; });
+  return { g, shapes };
+}
+
+// =====================================================================
+//  Automat (Gehäuse, Glas, Portal, Greifer, Bedienpult)
+// =====================================================================
+const machine = new THREE.Group(); scene.add(machine);
+const cabMat = new THREE.MeshPhysicalMaterial({ color: srgb(0xc026d3), roughness: 0.35, metalness: 0.2, clearcoat: 0.8 });
+const cabMat2 = new THREE.MeshPhysicalMaterial({ color: srgb(0x6d28d9), roughness: 0.35, metalness: 0.2, clearcoat: 0.8 });
+const chrome = new THREE.MeshStandardMaterial({ color: 0xe5e7eb, metalness: 1, roughness: 0.18 });
+const glassMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, metalness: 0, roughness: 0.05, transparent: true, opacity: 0.12, depthWrite: false, envMapIntensity: 1.5, side: THREE.DoubleSide });
+(function buildMachine() {
+  // Unterschrank
+  const base = new THREE.Mesh(roundedBox(11.6, 10.4, 9.6, 0.4), cabMat); base.position.set(0, GROUND_Y + 5.2 - 0.05, -0.2); base.castShadow = base.receiveShadow = true; machine.add(base);
+  const decal = canvasTex(512, 512, (g, w, h) => {
+    g.fillStyle = '#c026d3'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 40; i++) { g.fillStyle = ['#fde68a', '#f9a8d4', '#a5f3fc', '#ffffff'][i % 4]; g.globalAlpha = 0.85; const x = Math.random() * w, y = Math.random() * h, r = 6 + Math.random() * 16;
+      g.beginPath(); for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, rr = k % 2 ? r * 0.45 : r; g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } g.fill(); }
+    g.globalAlpha = 1;
+    g.fillStyle = '#fef08a'; g.strokeStyle = '#7e22ce'; g.lineWidth = 12; g.font = 'bold 92px "Arial Black", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.strokeText('PLÜSCH', w / 2, h * 0.4); g.fillText('PLÜSCH', w / 2, h * 0.4); g.strokeText('PARADIES', w / 2, h * 0.62); g.fillText('PARADIES', w / 2, h * 0.62);
+  });
+  const front = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 4.6), new THREE.MeshStandardMaterial({ map: decal, roughness: 0.4 })); front.position.set(1.2, GROUND_Y + 3.3, 4.62); machine.add(front);
+  // Gewinnklappe
+  const flapFrame = new THREE.Mesh(roundedBox(2.6, 2.2, 0.3, 0.12), mat(0x111111, { roughness: 0.4 })); flapFrame.position.set(-3.8, GROUND_Y + 2.1, 4.58); machine.add(flapFrame);
+  const flap = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.8), new THREE.MeshPhysicalMaterial({ color: 0x1f1530, transparent: true, opacity: 0.75, roughness: 0.1 })); flap.position.set(-3.8, GROUND_Y + 2.1, 4.75); machine.add(flap);
+  const winTex = canvasTex(256, 64, (g, w, h) => { g.fillStyle = '#111'; g.fillRect(0, 0, w, h); g.fillStyle = '#fde047'; g.font = 'bold 40px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('GEWINN ▼', w / 2, h / 2); });
+  const winSign = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.55), new THREE.MeshStandardMaterial({ map: winTex, emissive: 0xffffff, emissiveMap: winTex, emissiveIntensity: 0.6 })); winSign.position.set(-3.8, GROUND_Y + 3.55, 4.75); machine.add(winSign);
+  // Bedienpult (schräg)
+  const desk = new THREE.Mesh(roundedBox(11.6, 0.6, 2.6, 0.2), cabMat2); desk.position.set(0, -0.5, 5.2); desk.rotation.x = 0.28; desk.castShadow = true; machine.add(desk);
+  const stick = new THREE.Group(); stick.position.set(-2.4, -0.05, 5.1); machine.add(stick);
+  const stickBase = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.5, 0.15, 24), mat(0x111111, { roughness: 0.4 })); stick.add(stickBase);
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 1.0, 10), chrome); shaft.position.y = 0.5; stick.add(shaft);
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.3, 20, 16), new THREE.MeshPhysicalMaterial({ color: srgb(0xef4444), roughness: 0.2, clearcoat: 1 })); ball.position.y = 1.05; stick.add(ball);
+  machine.userData.stick = stick;
+  const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.25, 32), new THREE.MeshPhysicalMaterial({ color: srgb(0xf43f5e), roughness: 0.25, clearcoat: 1, emissive: 0x5a0012 })); btn.position.set(2.4, -0.05, 5.15); btn.rotation.x = 0.28; machine.add(btn);
+  const btnRing = new THREE.Mesh(new THREE.TorusGeometry(0.66, 0.08, 10, 32), chrome); btnRing.position.copy(btn.position); btnRing.rotation.x = Math.PI / 2 + 0.28; machine.add(btnRing);
+  machine.userData.btn = btn;
+  const slot = new THREE.Mesh(roundedBox(0.9, 1.4, 0.25, 0.08), chrome); slot.position.set(4.6, GROUND_Y + 7.2, 4.65); machine.add(slot);
+  const slotLight = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 0.7), new THREE.MeshBasicMaterial({ color: 0x22c55e })); slotLight.position.set(4.6, GROUND_Y + 7.25, 4.79); machine.add(slotLight);
+  machine.userData.slotLight = slotLight;
+  // Glaskasten mit Chromrahmen
+  const panes = [[11, 9.2, 0, 4.6, 0, 0, 4.25], [11, 9.2, 0, 4.6, Math.PI, 0, -4.25], [8.5, 9.2, Math.PI / 2, 4.6, 5.25, 0, 0], [8.5, 9.2, -Math.PI / 2, 4.6, -5.25, 0, 0]];
+  for (const [w, h, ry, y, x, , z] of panes) { const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), glassMat); p.position.set(x, y, z); p.rotation.y = ry; p.renderOrder = 2; machine.add(p); }
+  const postGeo = new THREE.CylinderGeometry(0.13, 0.13, 9.4, 12);
+  for (const [x, z] of [[-5.3, -4.3], [5.3, -4.3], [-5.3, 4.3], [5.3, 4.3]]) { const p = new THREE.Mesh(postGeo, chrome); p.position.set(x, 4.6, z); machine.add(p); }
+  // Rückwand & Boden innen
+  const backTex = canvasTex(512, 512, (g, w, h) => {
+    const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#312e81'); gr.addColorStop(1, '#831843'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 60; i++) { g.fillStyle = `rgba(255,255,255,${0.1 + Math.random() * 0.3})`; g.beginPath(); g.arc(Math.random() * w, Math.random() * h, 2 + Math.random() * 6, 0, 7); g.fill(); }
+    g.strokeStyle = 'rgba(253,230,138,0.35)'; g.lineWidth = 3; for (let i = 0; i < 8; i++) { g.beginPath(); g.arc(w / 2, h * 1.1, 80 + i * 60, Math.PI, 2 * Math.PI); g.stroke(); }
+  });
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(10.6, 9.2), new THREE.MeshStandardMaterial({ map: backTex, roughness: 0.6 })); back.position.set(0, 4.6, -4.2); machine.add(back);
+  const floorTex = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#4c1d95'; g.fillRect(0, 0, w, h); for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { if ((i + j) % 2) { g.fillStyle = '#5b21b6'; g.fillRect(i * 32, j * 32, 32, 32); } } });
+  const floorMat = new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.5 });
+  // Boden mit Loch für den Schacht (zwei Platten)
+  const f1 = new THREE.Mesh(new THREE.BoxGeometry(BOX.x1 - CHUTE.x1, 0.3, 8), floorMat); f1.position.set((BOX.x1 + CHUTE.x1) / 2, -0.15, 0); f1.receiveShadow = true; machine.add(f1);
+  const f2 = new THREE.Mesh(new THREE.BoxGeometry(CHUTE.x1 - BOX.x0, 0.3, CHUTE.z0 - BOX.z0), floorMat); f2.position.set((CHUTE.x1 + BOX.x0) / 2, -0.15, (CHUTE.z0 + BOX.z0) / 2); f2.receiveShadow = true; machine.add(f2);
+  // Schacht: Acrylwände + dunkler Trichter
+  const acryl = new THREE.MeshPhysicalMaterial({ color: srgb(0xa5f3fc), transparent: true, opacity: 0.35, roughness: 0.05, depthWrite: false, side: THREE.DoubleSide });
+  const cw1 = new THREE.Mesh(new THREE.BoxGeometry(0.12, CHUTE.wallH, CHUTE.z1 - CHUTE.z0), acryl); cw1.position.set(CHUTE.x1, CHUTE.wallH / 2, (CHUTE.z0 + CHUTE.z1) / 2); machine.add(cw1);
+  const cw2 = new THREE.Mesh(new THREE.BoxGeometry(CHUTE.x1 - CHUTE.x0, CHUTE.wallH, 0.12), acryl); cw2.position.set((CHUTE.x0 + CHUTE.x1) / 2, CHUTE.wallH / 2, CHUTE.z0); machine.add(cw2);
+  const funnel = new THREE.Mesh(new THREE.BoxGeometry(CHUTE.x1 - CHUTE.x0, 4, CHUTE.z1 - CHUTE.z0), new THREE.MeshStandardMaterial({ color: 0x0c0614, roughness: 0.9, side: THREE.BackSide }));
+  funnel.position.set((CHUTE.x0 + CHUTE.x1) / 2, -2.05, (CHUTE.z0 + CHUTE.z1) / 2); machine.add(funnel);
+  const chuteTex = canvasTex(256, 128, (g, w, h) => { g.fillStyle = 'rgba(0,0,0,0)'; g.clearRect(0, 0, w, h); g.fillStyle = '#fde047'; g.font = 'bold 54px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('▼ HIER ▼', w / 2, h / 2); });
+  const chuteSign = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.1), new THREE.MeshBasicMaterial({ map: chuteTex, transparent: true })); chuteSign.position.set((CHUTE.x0 + CHUTE.x1) / 2, CHUTE.wallH + 0.15, CHUTE.z0 + 0.08); machine.add(chuteSign);
+  // LED-Leisten
+  const led = new THREE.MeshBasicMaterial({ color: 0xf0abfc });
+  for (const z of [-4.15, 4.15]) { const s = new THREE.Mesh(new THREE.BoxGeometry(10.4, 0.08, 0.08), led); s.position.set(0, 9.05, z); machine.add(s); }
+  // Dach & Leuchtschild
+  const roof = new THREE.Mesh(roundedBox(11.8, 1.0, 9.8, 0.3), cabMat2); roof.position.set(0, 9.7, -0.1); roof.castShadow = true; machine.add(roof);
+  const marqTex = canvasTex(1024, 256, (g, w, h) => {
+    const gr = g.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, '#7e22ce'); gr.addColorStop(0.5, '#db2777'); gr.addColorStop(1, '#7e22ce'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    g.font = 'bold 150px "Arial Black", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.shadowColor = '#fde047'; g.shadowBlur = 30; g.fillStyle = '#fef9c3'; g.fillText('GREIFKÖNIG', w / 2, h / 2 + 6);
+  });
+  const marq = new THREE.Mesh(new THREE.BoxGeometry(11.4, 2.8, 0.6), [cabMat2, cabMat2, cabMat2, cabMat2, new THREE.MeshStandardMaterial({ map: marqTex, emissive: 0xffffff, emissiveMap: marqTex, emissiveIntensity: 0.85 }), cabMat2]);
+  marq.position.set(0, 11.6, 4.0); machine.add(marq);
+  const crown = new THREE.Mesh(new THREE.ConeGeometry(0.9, 1.1, 5), new THREE.MeshStandardMaterial({ color: srgb(0xfbbf24), metalness: 0.9, roughness: 0.25 })); crown.position.set(0, 13.6, 4.0); machine.add(crown);
+  // Lauflicht-Glühbirnen um das Schild
+  const bulbs = [];
+  const bulbGeo = new THREE.SphereGeometry(0.13, 10, 8);
+  for (let i = 0; i < 34; i++) {
+    let x, y; if (i < 13) { x = -5.4 + i * 0.9; y = 13.05; } else if (i < 17) { x = 5.6; y = 12.9 - (i - 13) * 0.8; } else if (i < 30) { x = 5.4 - (i - 17) * 0.9; y = 10.15; } else { x = -5.6; y = 10.4 + (i - 30) * 0.8; }
+    const b = new THREE.Mesh(bulbGeo, new THREE.MeshBasicMaterial({ color: 0xfff1b8 })); b.position.set(x, y, 4.35); machine.add(b); bulbs.push(b);
+  }
+  machine.userData.bulbs = bulbs;
+  // Portal: Schienen, Brücke, Laufkatze
+  for (const z of [-3.9, 3.9]) { const r = new THREE.Mesh(new THREE.BoxGeometry(10.6, 0.25, 0.3), chrome); r.position.set(0, 8.75, z); machine.add(r); }
+})();
+const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.3, 8.0), chrome); bridge.position.set(0, 8.5, 0); scene.add(bridge);
+const trolley = new THREE.Mesh(roundedBox(0.9, 0.6, 0.9, 0.12), mat(0x1f2937, { roughness: 0.4, metalness: 0.6 })); trolley.position.set(0, 8.2, 0); scene.add(trolley);
+const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1, 6), mat(0x222222)); scene.add(cable);
+// Greifer
+const claw = new THREE.Group(); scene.add(claw);
+const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.42, 0.62, 20), chrome); hub.position.y = 0.1; hub.castShadow = true; claw.add(hub);
+const hubCap = new THREE.Mesh(new THREE.SphereGeometry(0.34, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), chrome); hubCap.position.y = 0.41; claw.add(hubCap);
+const hubRing = new THREE.Mesh(new THREE.TorusGeometry(0.43, 0.05, 8, 24), mat(0xf472b6, { metalness: 0.5, roughness: 0.3 })); hubRing.rotation.x = Math.PI / 2; hubRing.position.y = -0.15; claw.add(hubRing);
+const fingerGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0.06, -0.4, 0), new THREE.Vector3(0.02, -0.8, 0), new THREE.Vector3(-0.16, -1.02, 0)]), 20, 0.055, 8);
+const fingers = [];
+for (let i = 0; i < 3; i++) {
+  const piv = new THREE.Group(); piv.rotation.y = i * Math.PI * 2 / 3; claw.add(piv);
+  const hinge = new THREE.Group(); hinge.position.set(HUB_R, -0.2, 0); piv.add(hinge);
+  const f = new THREE.Mesh(fingerGeo, chrome); f.castShadow = true; hinge.add(f);
+  const pad = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), mat(0x111111, { roughness: 0.9 })); pad.position.set(-0.14, -1.0, 0); hinge.add(pad);
+  fingers.push(hinge);
+}
+
+// =====================================================================
+//  Kirmes-Kulisse: Riesenrad, Buden, Lichterketten, Boden
+// =====================================================================
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200), new THREE.MeshStandardMaterial({ map: asphaltTex, roughness: 0.38, metalness: 0.1, envMapIntensity: 0.8 }));
+ground.rotation.x = -Math.PI / 2; ground.position.y = GROUND_Y; ground.receiveShadow = true; scene.add(ground);
+const wheel = new THREE.Group(); wheel.position.set(-60, GROUND_Y + 62, -160); scene.add(wheel);
+const wheelSpin = new THREE.Group(); wheel.add(wheelSpin);
+(function ferris() {
+  const steel = mat(0xe5e7eb, { metalness: 0.6, roughness: 0.4 });
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(50, 0.6, 8, 96), steel); wheelSpin.add(ring);
+  const ring2 = ring.clone(); ring2.scale.setScalar(0.92); wheelSpin.add(ring2);
+  for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; const s = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 50, 6), steel); s.position.set(Math.cos(a) * 25, Math.sin(a) * 25, 0); s.rotation.z = a - Math.PI / 2; wheelSpin.add(s); }
+  const bulbCols = [0xf472b6, 0xfde047, 0x60a5fa, 0x34d399];
+  const pts = [], cols = [];
+  for (let i = 0; i < 192; i++) { const a = i / 192 * Math.PI * 2; pts.push(Math.cos(a) * 50.8, Math.sin(a) * 50.8, 0.8); const c = new THREE.Color(bulbCols[(i >> 2) % 4]); cols.push(c.r, c.g, c.b); }
+  for (let k = 0; k < 16; k++) for (let i = 1; i < 12; i++) { const a = k / 16 * Math.PI * 2; pts.push(Math.cos(a) * i * 4.1, Math.sin(a) * i * 4.1, 0.6); const c = new THREE.Color(bulbCols[k % 4]); cols.push(c.r, c.g, c.b); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+  const glow = canvasTex(64, 64, (c) => { const gr = c.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,0.5)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = gr; c.fillRect(0, 0, 64, 64); });
+  wheelSpin.add(new THREE.Points(g, new THREE.PointsMaterial({ size: 3.2, map: glow, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })));
+  wheel.userData.gondolas = [];
+  for (let i = 0; i < 16; i++) {
+    const gd = new THREE.Group(); const body = new THREE.Mesh(roundedBox(5, 4, 4, 0.6), mat([0xef4444, 0x3b82f6, 0xfacc15, 0x22c55e][i % 4], { roughness: 0.4 })); body.position.y = -3; gd.add(body);
+    const roofG = new THREE.Mesh(new THREE.ConeGeometry(3.4, 1.6, 4), mat(0xf8fafc)); roofG.position.y = -0.4; roofG.rotation.y = Math.PI / 4; gd.add(roofG);
+    wheel.add(gd); wheel.userData.gondolas.push({ gd, a: i / 16 * Math.PI * 2 });
+  }
+  for (const s of [-1, 1]) { const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.4, 70, 8), steel); leg.position.set(s * 18, -30, -3); leg.rotation.z = s * 0.28; wheel.add(leg); }
+})();
+// Buden
+function makeStall(x, z, ry, c1, c2, text) {
+  const g = new THREE.Group(); g.position.set(x, GROUND_Y, z); g.rotation.y = ry; scene.add(g);
+  const body = new THREE.Mesh(new THREE.BoxGeometry(30, 18, 16), mat(0x3b2a52, { roughness: 0.8 })); body.position.y = 9; g.add(body);
+  const opening = new THREE.Mesh(new THREE.PlaneGeometry(26, 9), new THREE.MeshStandardMaterial({ color: 0xffc56b, emissive: 0xffa53a, emissiveIntensity: 0.6 })); opening.position.set(0, 9, 8.05); g.add(opening);
+  const stripe = canvasTex(256, 64, (c, w, h) => { for (let i = 0; i < 16; i++) { c.fillStyle = i % 2 ? c1 : c2; c.fillRect(i * 16, 0, 16, h); } }, [3, 1]);
+  const awn = new THREE.Mesh(new THREE.PlaneGeometry(32, 6), new THREE.MeshStandardMaterial({ map: stripe, side: THREE.DoubleSide })); awn.position.set(0, 16.5, 10); awn.rotation.x = -0.6; g.add(awn);
+  const sTex = canvasTex(512, 128, (c, w, h) => { c.fillStyle = '#111'; c.fillRect(0, 0, w, h); c.fillStyle = '#fef08a'; c.font = 'bold 70px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.shadowColor = '#f59e0b'; c.shadowBlur = 20; c.fillText(text, w / 2, h / 2); });
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(22, 5.5), new THREE.MeshStandardMaterial({ map: sTex, emissive: 0xffffff, emissiveMap: sTex, emissiveIntensity: 0.9 })); sign.position.set(0, 21.5, 8.1); g.add(sign);
+  const L = new THREE.PointLight(0xffb45a, 1.2, 60, 2); L.position.set(0, 12, 16); g.add(L);
+}
+makeStall(55, -70, -0.5, '#ef4444', '#fff7ed', 'Mandeln');
+makeStall(-45, -55, 0.55, '#3b82f6', '#f8fafc', 'Lose ziehen');
+makeStall(95, -10, -1.2, '#22c55e', '#fefce8', 'Bratwurst');
+// Lichterkette über dem Platz
+(function chains() {
+  const pts = [], cols = []; const pal = [0xfde047, 0xf472b6, 0x60a5fa, 0xfb923c, 0x34d399];
+  for (let k = 0; k < 4; k++) { const z = -20 - k * 30, y0 = GROUND_Y + 32; for (let i = 0; i < 60; i++) { const t = i / 59; pts.push(-90 + t * 180, y0 - Math.sin(t * Math.PI) * 6, z); const c = new THREE.Color(pal[(i + k) % 5]); cols.push(c.r, c.g, c.b); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+  const glow = canvasTex(64, 64, (c) => { const gr = c.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.3, 'rgba(255,255,255,0.4)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = gr; c.fillRect(0, 0, 64, 64); });
+  scene.add(new THREE.Points(g, new THREE.PointsMaterial({ size: 2.4, map: glow, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })));
+})();
+// Gewinnregal neben dem Automaten
+const shelf = new THREE.Group(); shelf.position.set(-10, GROUND_Y, 0.8); shelf.rotation.y = 0.35; scene.add(shelf);
+(function buildShelf() {
+  const wood = mat(0x8b5a2b, { roughness: 0.7 });
+  for (const s of [-1, 1]) { const side = new THREE.Mesh(new THREE.BoxGeometry(0.3, 17, 3.2), wood); side.position.set(s * 3.2, 8.5, 0); side.castShadow = true; shelf.add(side); }
+  for (let i = 0; i < 4; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(6.7, 0.25, 3.2), wood); b.position.set(0, 2 + i * 4.2, 0); b.receiveShadow = true; shelf.add(b); }
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 17), mat(0x3b1f5e)); back.position.set(0, 8.5, -1.55); shelf.add(back);
+  const t = canvasTex(256, 64, (c, w, h) => { c.fillStyle = '#facc15'; c.fillRect(0, 0, w, h); c.fillStyle = '#7c2d12'; c.font = 'bold 40px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('Deine Beute', w / 2, h / 2); });
+  const sg = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.5), new THREE.MeshStandardMaterial({ map: t })); sg.position.set(0, 17.6, 0.1); shelf.add(sg);
+})();
+
+// =====================================================================
+//  Physik
+// =====================================================================
+const world = new CANNON.World();
+world.gravity.set(0, -G_ACC, 0);
+world.broadphase = new CANNON.NaiveBroadphase();
+world.solver.iterations = 12;
+world.allowSleep = false;
+const mPlush = new CANNON.Material('plush'), mWall = new CANNON.Material('wall'), mFinger = new CANNON.Material('finger');
+world.addContactMaterial(new CANNON.ContactMaterial(mPlush, mPlush, { friction: 0.45, restitution: 0.05 }));
+world.addContactMaterial(new CANNON.ContactMaterial(mPlush, mWall, { friction: 0.35, restitution: 0.08 }));
+world.addContactMaterial(new CANNON.ContactMaterial(mPlush, mFinger, { friction: 0.2, restitution: 0.02 }));
+function staticBox(hx, hy, hz, x, y, z) {
+  const b = new CANNON.Body({ mass: 0, material: mWall, collisionFilterGroup: GRP.STATIC, collisionFilterMask: GRP.PRIZE });
+  b.addShape(new CANNON.Box(new CANNON.Vec3(hx, hy, hz))); b.position.set(x, y, z); world.addBody(b); return b;
+}
+// Boden mit Schachtloch, Wände, Schachtwände, Rutsche unten
+staticBox((BOX.x1 - CHUTE.x1) / 2, 0.5, 4.5, (BOX.x1 + CHUTE.x1) / 2, -0.5, 0);
+staticBox((CHUTE.x1 - BOX.x0) / 2 + 0.5, 0.5, (CHUTE.z0 - BOX.z0) / 2 + 0.5, (CHUTE.x1 + BOX.x0) / 2 - 0.5, -0.5, (CHUTE.z0 + BOX.z0) / 2 - 0.5);
+staticBox(0.5, 6, 5, BOX.x0 - 0.5, 5, 0); staticBox(0.5, 6, 5, BOX.x1 + 0.5, 5, 0);
+staticBox(6, 6, 0.5, 0, 5, BOX.z0 - 0.5); staticBox(6, 6, 0.5, 0, 5, BOX.z1 + 0.5);
+staticBox(0.06, CHUTE.wallH / 2, (CHUTE.z1 - CHUTE.z0) / 2, CHUTE.x1, CHUTE.wallH / 2, (CHUTE.z0 + CHUTE.z1) / 2);
+staticBox((CHUTE.x1 - CHUTE.x0) / 2, CHUTE.wallH / 2, 0.06, (CHUTE.x0 + CHUTE.x1) / 2, CHUTE.wallH / 2, CHUTE.z0);
+staticBox(3, 0.5, 3, (CHUTE.x0 + CHUTE.x1) / 2, -5, (CHUTE.z0 + CHUTE.z1) / 2);
+// Greifer-Kinematik: Nabe, drei Finger, unsichtbare "Hand" für die Haltekupplung
+const hubBody = new CANNON.Body({ mass: 0, type: CANNON.Body.KINEMATIC, material: mFinger, collisionFilterGroup: GRP.FINGER, collisionFilterMask: GRP.PRIZE });
+hubBody.addShape(new CANNON.Sphere(0.36)); world.addBody(hubBody);
+const fingerBodies = [];
+// Finger kollidieren bewusst nicht: als starre Kinematik würden sie die weichen Plüschtiere beim Absenken wegschleudern
+for (let i = 0; i < 3; i++) { const b = new CANNON.Body({ mass: 0, type: CANNON.Body.KINEMATIC, material: mFinger, collisionFilterGroup: GRP.FINGER, collisionFilterMask: 0 }); b.addShape(new CANNON.Box(new CANNON.Vec3(0.07, FINGER_L / 2, 0.12))); world.addBody(b); fingerBodies.push(b); }
+const handBody = new CANNON.Body({ mass: 0, type: CANNON.Body.KINEMATIC, collisionFilterGroup: 8, collisionFilterMask: 0 }); world.addBody(handBody);
+
+// =====================================================================
+//  Zustand
+// =====================================================================
+const G = {
+  phase: 'menu', coins: 10, pts: 0, won: [], tryT: 0, paused: false, side: false,
+  cx: HOME.x, cz: HOME.z, cy: CLAW_TOP, open: 0.55, target: 0.55, hold: null, power: false, strength: 1, stopY: 0, waitT: 0, tries: 0
+};
+let prizes = [];
+function clearPrizes() { for (const p of prizes) { if (p.body) world.removeBody(p.body); scene.remove(p.mesh); } prizes = []; }
+function spawnPrizes() {
+  clearPrizes();
+  const list = [];
+  for (const k in TYPES) for (let i = 0; i < TYPES[k].n; i++) list.push(k);
+  list.sort(() => Math.random() - 0.5);
+  list.forEach((type, i) => {
+    const { g, shapes } = makePlush(type);
+    const body = new CANNON.Body({ mass: 0.3, material: mPlush, linearDamping: 0.25, angularDamping: 0.55, collisionFilterGroup: GRP.PRIZE, collisionFilterMask: GRP.STATIC | GRP.PRIZE | GRP.FINGER });
+    for (const [r, x, y, z] of shapes) body.addShape(new CANNON.Sphere(r), new CANNON.Vec3(x, y, z));
+    // nicht direkt in den Schacht
+    let x, z; do { x = BOX.x0 + 0.8 + Math.random() * (BOX.x1 - BOX.x0 - 1.6); z = BOX.z0 + 0.8 + Math.random() * (BOX.z1 - BOX.z0 - 1.6); } while (x < CHUTE.x1 + 0.9 && z > CHUTE.z0 - 0.9);
+    body.position.set(x, 1.2 + (i % 4) * 1.3 + Math.random() * 0.3, z);
+    body.quaternion.setFromEuler(Math.random() * 6, Math.random() * 6, Math.random() * 6);
+    world.addBody(body); scene.add(g);
+    // Stern liegt sichtbar oben
+    if (type === 'stern') body.position.y = 7;
+    prizes.push({ type, body, mesh: g, alive: true });
+  });
+  // vorsimulieren, damit der Haufen ruhig liegt
+  syncClawBodies(PHYS_DT);
+  for (let i = 0; i < 600; i++) world.step(PHYS_DT);
+  // was trotzdem im Schacht landete, zurücklegen
+  for (const p of prizes) if (p.body.position.y < -0.5 || (p.body.position.x < CHUTE.x1 && p.body.position.z > CHUTE.z0)) { p.body.position.set(2 + Math.random() * 2, 4, -2 + Math.random() * 2); p.body.velocity.setZero(); }
+  for (let i = 0; i < 240; i++) world.step(PHYS_DT);
+  syncPrizeMeshes();
+}
+function syncPrizeMeshes() { for (const p of prizes) if (p.alive) { p.mesh.position.copy(p.body.position); p.mesh.quaternion.copy(p.body.quaternion); } }
+
+// Greiferkörper auf Sollposition bringen (Geschwindigkeit aus Positionsdifferenz)
+const prevPos = new Map();
+const qTmp = new THREE.Quaternion(), vTmp = new THREE.Vector3(), eTmp = new THREE.Euler();
+function setKin(body, x, y, z, q, h) {
+  const v = body.velocity;
+  if (h > 0) v.set((x - body.position.x) / h, (y - body.position.y) / h, (z - body.position.z) / h);
+  body.position.set(x, y, z);
+  if (q) body.quaternion.set(q.x, q.y, q.z, q.w);
+}
+function syncClawBodies(h) {
+  setKin(hubBody, G.cx, G.cy, G.cz, null, 0);
+  hubBody.velocity.setZero();
+  for (let i = 0; i < 3; i++) {
+    const a = i * Math.PI * 2 / 3, open = G.open;
+    // Finger-Mitte: Gelenk an der Nabe, um "open" nach außen gekippt
+    const hx = Math.cos(a) * HUB_R, hz = -Math.sin(a) * HUB_R;
+    const out = Math.sin(open) * FINGER_L / 2, down = Math.cos(open) * FINGER_L / 2;
+    const mx = G.cx + hx + Math.cos(a) * out, mz = G.cz + hz - Math.sin(a) * out, my = G.cy - 0.2 - down;
+    eTmp.set(0, a, 0); qTmp.setFromEuler(eTmp);
+    const tilt = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), open);
+    qTmp.multiply(tilt);
+    const fb = fingerBodies[i];
+    const px = fb.position.x, py = fb.position.y, pz = fb.position.z;
+    fb.position.set(mx, my, mz); fb.quaternion.set(qTmp.x, qTmp.y, qTmp.z, qTmp.w);
+    if (h > 0) fb.velocity.set((mx - px) / h * 0.5, (my - py) / h * 0.5, (mz - pz) / h * 0.5); else fb.velocity.setZero();
+  }
+  if (G.hold) { handBody.position.set(G.cx + G.hold.off.x, G.cy + G.hold.off.y, G.cz + G.hold.off.z); }
+}
+const tipY = () => G.cy - 0.2 - Math.cos(G.open) * FINGER_L;
+
+// =====================================================================
+//  Ablauf
+// =====================================================================
+function newGame() {
+  G.coins = 10; G.pts = 0; G.won = []; G.tries = 0; G.hold = null;
+  for (const c of [...shelf.children]) if (c.userData.prize) shelf.remove(c);
+  G.cx = HOME.x; G.cz = HOME.z; G.cy = CLAW_TOP; G.open = G.target = 0.55;
+  spawnPrizes();
+  hideAll(); G.phase = 'idle'; updateHUD(); setControls();
+  toast('Münze einwerfen!', 'Enter oder 🪙');
+}
+function insertCoin() {
+  if (G.phase !== 'idle' || G.coins <= 0 || G.paused) return;
+  G.coins--; G.tries++; G.tryT = TRY_TIME;
+  G.power = Math.random() < 0.18 || G.tries % 6 === 0;
+  G.strength = G.power ? 1.18 : 0.78 + Math.random() * 0.2;
+  document.getElementById('luck').classList.toggle('show', G.power);
+  G.phase = 'move'; updateHUD(); setControls();
+  for (const p of prizes) if (p.alive) p.body.wakeUp();
+  if (AC) { AC.coin(); }
+  playJingle();
+}
+function drop() {
+  if (G.phase !== 'move' || G.paused) return;
+  G.phase = 'drop'; setControls();
+  if (AC) AC.playTone(300, 0.15, 'square', 0.05);
+}
+// höchster Punkt der Plüschtiere direkt unter dem Greifer
+function pileTopUnderClaw() {
+  let top = 0;
+  for (const p of prizes) {
+    if (!p.alive) continue;
+    for (let i = 0; i < p.body.shapes.length; i++) {
+      const sh = p.body.shapes[i], off = p.body.shapeOffsets[i];
+      const w = p.body.quaternion.vmult(off); const x = p.body.position.x + w.x, y = p.body.position.y + w.y, z = p.body.position.z + w.z;
+      const d = Math.hypot(x - G.cx, z - G.cz);
+      if (d < sh.radius + 0.35) top = Math.max(top, y + sh.radius * Math.sqrt(Math.max(0, 1 - Math.pow(Math.max(0, d - 0.35) / sh.radius, 2))));
+    }
+  }
+  return top;
+}
+function evaluateGrab() {
+  const ty = tipY();
+  let best = null;
+  for (const p of prizes) {
+    if (!p.alive) continue;
+    const b = p.body, d = Math.hypot(b.position.x - G.cx, b.position.z - G.cz);
+    if (d > 0.65 || b.position.y < ty - 0.35 || b.position.y > G.cy - 0.05) continue;
+    if (!best || d < best.d) best = { p, d };
+  }
+  if (!best) return null;
+  const T = TYPES[best.p.type];
+  const qPos = 1 - Math.pow(Math.min(1, best.d / 0.65), 1.5);
+  const qDepth = Math.max(0.3, Math.min(1, (best.p.body.position.y - ty) / 0.4 + 0.45));
+  const q = qPos * qDepth * T.grip * G.strength;
+  return { p: best.p, q, qPos, qDepth };
+}
+function attach(g) {
+  const b = g.p.body;
+  const off = new THREE.Vector3(0, Math.min(b.position.y + 0.15, G.cy - 0.6) - G.cy, 0);
+  G.hold = { p: g.p, q: g.q, off, c: null };
+  handBody.position.set(G.cx + off.x, G.cy + off.y, G.cz + off.z);
+  const local = new CANNON.Vec3(); b.pointToLocalFrame(handBody.position, local);
+  b.collisionFilterMask = GRP.STATIC | GRP.PRIZE;
+  const c = new CANNON.PointToPointConstraint(handBody, new CANNON.Vec3(0, 0, 0), b, local, 400);
+  world.addConstraint(c); G.hold.c = c;
+  b.angularDamping = 0.85;
+}
+function detach(reason) {
+  if (!G.hold) return;
+  world.removeConstraint(G.hold.c);
+  const b = G.hold.p.body; b.collisionFilterMask = GRP.STATIC | GRP.PRIZE | GRP.FINGER; b.angularDamping = 0.55; b.wakeUp();
+  G.hold = null;
+  if (reason === 'slip') { toast('Abgerutscht!', 'Der Greifer war zu schwach…'); if (AC) AC.playTone(160, 0.35, 'sawtooth', 0.06); }
+}
+function prizeWon(p) {
+  p.alive = false; world.removeBody(p.body); scene.remove(p.mesh);
+  const T = TYPES[p.type];
+  G.pts += T.pts; G.won.push(p.type);
+  if (p.type === 'stern') { G.coins += 3; toast('⭐ GOLDSTERN! ⭐', `+${T.pts} Punkte · +3 Münzen`); if (AC) AC.powerup(); }
+  else { toast(`${T.emoji} ${T.name} gewonnen!`, `+${T.pts} Punkte`); if (AC) AC.coin(); }
+  playJingle(true);
+  // aufs Regal stellen
+  const { g } = makePlush(p.type); g.userData.prize = true;
+  const n = G.won.length - 1, row = Math.min(3, Math.floor(n / 5)), col = n % 5;
+  g.position.set(-2.4 + col * 1.2, 2.6 + row * 4.2, 0.2); g.rotation.y = (Math.random() - 0.5) * 0.4; g.scale.setScalar(0.9);
+  shelf.add(g);
+  updateHUD();
+}
+function endGame() {
+  G.phase = 'over'; setControls();
+  const best = Number(AC && AC.getScore('greifautomat')) || 0, nb = G.pts > best;
+  if (nb && AC) AC.saveScore('greifautomat', G.pts);
+  document.getElementById('endTitle').textContent = G.won.length ? (nb ? '🏆 Neuer Rekord!' : 'Alle Münzen verspielt!') : 'Leer ausgegangen…';
+  document.getElementById('endText').innerHTML = `${G.won.length} Plüschtier${G.won.length === 1 ? '' : 'e'} gewonnen · <b>${G.pts} Punkte</b>${best && !nb ? `<br>Rekord: ${best}` : ''}`;
+  const counts = {}; for (const t of G.won) counts[t] = (counts[t] || 0) + 1;
+  document.getElementById('endPrizes').innerHTML = Object.keys(TYPES).filter(t => counts[t]).map(t => `<div class="prize"><b>${TYPES[t].emoji}</b>${counts[t]}× ${TYPES[t].name}</div>`).join('') || '<div class="prize" style="grid-column:1/-1">Nächstes Mal klappt’s!</div>';
+  if (AC) G.won.length ? AC.powerup() : AC.gameOver();
+  setTimeout(() => document.getElementById('endBox').classList.add('show'), 600);
+}
+
+// =====================================================================
+//  Eingabe
+// =====================================================================
+const keys = {};
+window.addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) drop(); }
+  if (e.code === 'Enter') insertCoin();
+  if (e.code === 'KeyC') toggleSide();
+  if (e.code === 'KeyM') toggleMute();
+  if (e.code === 'KeyH') document.getElementById('help').classList.add('show');
+  if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
+  if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
+});
+window.addEventListener('keyup', e => { keys[e.code] = false; });
+window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+const padMap = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' };
+for (const b of document.querySelectorAll('.pb')) {
+  const code = padMap[b.dataset.k];
+  b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture(e.pointerId); keys[code] = true; b.classList.add('held'); });
+  for (const ev of ['pointerup', 'pointercancel']) b.addEventListener(ev, () => { keys[code] = false; b.classList.remove('held'); });
+}
+document.getElementById('dropBtn').onclick = drop;
+document.getElementById('coinBtn').onclick = insertCoin;
+document.getElementById('viewBtn').onclick = toggleSide;
+function toggleSide() { if (G.phase === 'menu') return; G.side = !G.side; document.getElementById('viewBtn').classList.toggle('on', G.side); }
+function toggleMute() { if (AC) { AC.toggleMute(); updateMute(); } }
+function updateMute() { document.getElementById('muteBtn').textContent = AC && AC.isMuted() ? '🔇' : '🔊'; }
+document.getElementById('muteBtn').onclick = toggleMute; window.addEventListener('arcade_mute_changed', updateMute); updateMute();
+function togglePause() { if (['menu', 'over'].includes(G.phase)) return; G.paused = !G.paused; toast(G.paused ? '⏸ Pause' : '▶ Weiter'); }
+document.addEventListener('visibilitychange', () => { if (document.hidden && !G.paused && !['menu', 'over'].includes(G.phase)) togglePause(); });
+document.getElementById('helpBtn').onclick = () => document.getElementById('help').classList.add('show');
+document.getElementById('howBtn').onclick = () => document.getElementById('help').classList.add('show');
+document.getElementById('helpClose').onclick = () => document.getElementById('help').classList.remove('show');
+document.getElementById('startBtn').onclick = () => { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); newGame(); };
+document.getElementById('againBtn').onclick = () => { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); newGame(); };
+function hideAll() { for (const id of ['menu', 'help', 'endBox']) document.getElementById(id).classList.remove('show'); }
+
+// =====================================================================
+//  UI & Sound
+// =====================================================================
+let toastTimer = 0;
+function toast(t, sub) { const el = document.getElementById('toast'); el.innerHTML = t + (sub ? `<small>${sub}</small>` : ''); el.style.opacity = 1; clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.style.opacity = 0; }, 1800); }
+function updateHUD() {
+  document.getElementById('hCoins').textContent = G.coins;
+  document.getElementById('hPts').textContent = G.pts;
+  const tp = document.getElementById('timePill');
+  document.getElementById('hTime').textContent = G.phase === 'move' ? Math.ceil(G.tryT) : '–';
+  tp.classList.toggle('warn', G.phase === 'move' && G.tryT < 5);
+}
+function setControls() {
+  const p = G.phase, on = (id, v) => document.getElementById(id).classList.toggle('show', v);
+  on('pad', p === 'move'); on('dropBtn', p === 'move'); on('coinBtn', p === 'idle' && G.coins > 0);
+  document.getElementById('viewBtn').style.display = p === 'menu' ? 'none' : '';
+  const hint = document.getElementById('hint');
+  hint.innerHTML = p === 'move' ? '<kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> Greifer fahren · <kbd>C</kbd> Seitenblick · <kbd>Leertaste</kbd> greifen'
+    : p === 'idle' ? '<kbd>Enter</kbd> Münze einwerfen · <kbd>C</kbd> Seitenblick' : '';
+  hint.style.display = hint.innerHTML && window.innerWidth > 700 ? '' : 'none';
+  if (p !== 'move') document.getElementById('luck').classList.remove('show');
+}
+function playJingle(win) {
+  if (!AC || AC.isMuted()) return;
+  const notes = win ? [523, 659, 784, 1047, 784, 1047] : [784, 659, 523];
+  notes.forEach((f, i) => setTimeout(() => AC.playTone(f, 0.12, 'square', 0.04), i * 90));
+}
+let motor = null;
+function ensureMotor() {
+  if (motor || !AC) return; const ctx = AC.getAudioContext(); if (!ctx) return;
+  try { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 70; const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 500;
+    const g = ctx.createGain(); g.gain.value = 0; o.connect(f); f.connect(g); g.connect(ctx.destination); o.start(); motor = { o, g }; } catch (e) { motor = null; }
+}
+function updateMotor(moving, dt) {
+  if (!motor) return; const t = moving && !(AC && AC.isMuted()) && !G.paused ? 0.035 : 0;
+  motor.g.gain.value += (t - motor.g.gain.value) * Math.min(1, dt * 12); motor.o.frequency.value = 60 + (moving ? 25 : 0) + Math.sin(performance.now() * 0.02) * 3;
+}
+window.addEventListener('pointerdown', ensureMotor); window.addEventListener('keydown', ensureMotor);
+
+// =====================================================================
+//  Hauptschleife
+// =====================================================================
+const camPos = new THREE.Vector3(0, 9, 30), camLook = new THREE.Vector3(0, 2, 0);
+const tv = new THREE.Vector3(), tl = new THREE.Vector3();
+function updateCamera(dt) {
+  const portrait = camera.aspect < 1;
+  if (G.phase === 'menu') { const t = performance.now() * 0.0002; tv.set(Math.sin(t) * 14, 6, 22 + Math.cos(t) * 4); tl.set(0, 3, 0); }
+  else if (G.side) { tv.set(portrait ? 19 : 14.5, 6.5, 1.2); tl.set(0, 3.4, 0); }
+  else { tv.set(G.cx * 0.15, 7.2, portrait ? 23 : 17.5); tl.set(G.cx * 0.1, 3.2, 0); }
+  const k = 1 - Math.exp(-4 * dt); camPos.lerp(tv, k); camLook.lerp(tl, k);
+  camera.position.copy(camPos); camera.lookAt(camLook);
+}
+const clock = new THREE.Clock();
+let acc = 0;
+function frame() {
+  requestAnimationFrame(frame);
+  const raw = Math.min(clock.getDelta(), 0.1), dt = G.paused ? 0 : raw;
+  let moving = false;
+  if (G.phase !== 'menu' && !G.paused) {
+    // Greifer-Ablauf
+    if (G.phase === 'move') {
+      G.tryT -= dt;
+      const dx = (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0);
+      const dz = (keys.ArrowDown || keys.KeyS ? 1 : 0) - (keys.ArrowUp || keys.KeyW ? 1 : 0);
+      if (dx || dz) moving = true;
+      G.cx = Math.max(BOX.x0 + 0.7, Math.min(BOX.x1 - 0.7, G.cx + dx * MOVE_SPEED * dt));
+      G.cz = Math.max(BOX.z0 + 0.7, Math.min(BOX.z1 - 0.7, G.cz + dz * MOVE_SPEED * dt));
+      const st = machine.userData.stick; st.rotation.z = -dx * 0.35; st.rotation.x = dz * 0.35;
+      if (G.tryT <= 0) { toast('Zeit abgelaufen!', 'Greifer fällt automatisch'); drop(); }
+      updateHUD();
+    } else machine.userData.stick.rotation.set(0, 0, 0);
+    if (G.phase === 'drop') {
+      moving = true;
+      G.stopY = Math.max(0.12, pileTopUnderClaw() - 0.6);
+      G.cy -= DROP_SPEED * dt;
+      if (tipY() <= G.stopY || G.cy <= 1.25) { G.phase = 'close'; G.waitT = 0; G.target = -0.12; if (AC) AC.playTone(200, 0.1, 'square', 0.05); }
+    } else if (G.phase === 'close') {
+      G.waitT += dt;
+      if (G.waitT > 0.75) {
+        const g = evaluateGrab();
+        if (g && g.q > 0.22) { attach(g); G.phase = 'lift'; }
+        else { G.phase = 'lift'; toast('Daneben!', g ? 'Kaum zu fassen bekommen' : 'Nichts erwischt'); }
+        setControls();
+      }
+    } else if (G.phase === 'lift') {
+      moving = true; G.cy += LIFT_SPEED * dt;
+      if (G.cy >= CLAW_TOP) { G.cy = CLAW_TOP; G.phase = 'return'; if (G.hold && Math.random() < Math.max(0, 0.62 - G.hold.q) * 1.0) detach('slip'); }
+    } else if (G.phase === 'return') {
+      moving = true;
+      const dx = HOME.x - G.cx, dz = HOME.z - G.cz, d = Math.hypot(dx, dz), step = MOVE_SPEED * 0.9 * dt;
+      if (d <= step) { G.cx = HOME.x; G.cz = HOME.z; G.phase = 'open'; G.waitT = 0; G.target = 0.6; }
+      else { G.cx += dx / d * step; G.cz += dz / d * step; }
+    } else if (G.phase === 'open') {
+      G.waitT += dt;
+      if (G.waitT > 0.3 && G.hold) detach('release');
+      if (G.waitT > 2.2) { G.phase = 'idle'; if (G.coins <= 0) endGame(); setControls(); updateHUD(); }
+    }
+    // Abrutschen während Heben/Fahren
+    if (G.hold && (G.phase === 'lift' || G.phase === 'return')) {
+      const rate = Math.max(0, 0.7 - G.hold.q) * 1.8;
+      if (Math.random() < rate * dt) detach('slip');
+    }
+    // Finger bewegen
+    const fs = 2.2 * dt; G.open += Math.max(-fs, Math.min(fs, G.target - G.open));
+    if (G.phase === 'idle' && G.coins <= 0 && !G.hold) { endGame(); }
+    // Physik in festen Schritten, Greifer kinematisch nachführen
+    acc += dt;
+    let n = 0;
+    while (acc >= PHYS_DT && n < 10) { syncClawBodies(PHYS_DT); world.step(PHYS_DT); acc -= PHYS_DT; n++; }
+    if (n === 10) acc = 0;
+    // Gewonnene Preise (durch den Schacht gefallen) und herausgefallene zurücksetzen
+    for (const p of prizes) {
+      if (!p.alive) continue;
+      const b = p.body;
+      if (b.position.y < -1.2 && b.position.x < CHUTE.x1 + 0.2 && b.position.z > CHUTE.z0 - 0.2) { if (G.hold && G.hold.p === p) detach('release'); prizeWon(p); }
+      else if (b.position.y < -3 || Math.abs(b.position.x) > 8 || Math.abs(b.position.z) > 8) { b.position.set(0, 5, -1); b.velocity.setZero(); }
+    }
+  }
+  syncPrizeMeshes();
+  // Greifer-Grafik
+  claw.position.set(G.cx, G.cy, G.cz);
+  fingers.forEach(h => { h.rotation.z = G.open; });
+  bridge.position.x = G.cx; trolley.position.set(G.cx, 8.2, G.cz);
+  const cl = 8.0 - (G.cy + 0.45); cable.scale.y = Math.max(0.01, cl); cable.position.set(G.cx, G.cy + 0.45 + cl / 2, G.cz);
+  // Lichter
+  const now = performance.now() * 0.001;
+  const bulbs = machine.userData.bulbs; const chase = Math.floor(now * 8);
+  bulbs.forEach((b, i) => b.material.color.setHex((i + chase) % 3 === 0 ? 0xfff1b8 : (G.phase === 'move' && G.power ? 0xf97316 : 0x6b4f9a)));
+  machine.userData.slotLight.material.color.setHex(G.phase === 'idle' && G.coins > 0 ? ((now * 3 | 0) % 2 ? 0x22c55e : 0x14532d) : 0x7f1d1d);
+  wheelSpin.rotation.z = now * 0.05;
+  for (const o of wheel.userData.gondolas) { const a = o.a + now * 0.05; o.gd.position.set(Math.cos(a) * 50, Math.sin(a) * 50, 2.5); }
+  inLight.intensity = 1.5 + (G.phase === 'move' && G.power ? Math.sin(now * 12) * 0.5 : 0);
+  updateMotor(moving, raw);
+  updateCamera(raw);
+  renderer.render(scene, camera);
+}
+function fit() { camera.aspect = window.innerWidth / window.innerHeight; camera.fov = camera.aspect < 1 ? 62 : 50; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); setControls(); }
+window.addEventListener('resize', fit); fit();
+
+// Menü
+(function menu() {
+  document.getElementById('prizeList').innerHTML = Object.keys(TYPES).map(t => `<div class="prize"><b>${TYPES[t].emoji}</b>${TYPES[t].name}<br>${TYPES[t].pts} P.</div>`).join('');
+  const best = Number(AC && AC.getScore('greifautomat')) || 0;
+  document.getElementById('bestLbl').textContent = best ? `🏆 Rekord: ${best} Punkte` : '';
+  spawnPrizes(); setControls();
+})();
+window.__greif = { G, get prizes() { return prizes; }, world, evaluateGrab, insertCoin, drop };
+frame();
+</script>
+</body>
+</html>
