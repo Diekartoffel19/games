@@ -307,7 +307,8 @@ const ArcadeCore = (() => {
     'faellkerbe': 'faellkerbe_best',
     'greifautomat': 'greifautomat_best',
     'farbmischer': 'farbmischer_best',
-    'formzwerge': 'formzwerge_best'
+    'formzwerge': 'formzwerge_best',
+    'atomkraftwerk': 'atomkraftwerk_best'
   };
 
   function getScore(gameKey) {
