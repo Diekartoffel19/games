@@ -306,7 +306,8 @@ const ArcadeCore = (() => {
     'eisstock': 'eisstock_wins',
     'faellkerbe': 'faellkerbe_best',
     'greifautomat': 'greifautomat_best',
-    'farbmischer': 'farbmischer_best'
+    'farbmischer': 'farbmischer_best',
+    'formzwerge': 'formzwerge_best'
   };
 
   function getScore(gameKey) {
