@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Farbmischer 3D</title>
+<meta name="description" content="An der Tönmaschine im Baumarkt Farben nach Kundenwunsch mischen: Pigmente dosieren, mit dem Farbmessgerät prüfen und so nah wie möglich an die Zielfarbe kommen – mit echter subtraktiver Farbmischung.">
+<meta name="keywords" content="Farben mischen, Farbmischung, Tönmaschine, Farbspiel, Kubelka-Munk, Delta E, 3D, Browser Spiel, Three.js">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#1d2530">
+<link rel="canonical" href="https://rwpxe.com/games/farbmischer.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Farbmischer 3D">
+<meta property="og:description" content="Misch die Wunschfarbe des Kunden – so genau wie möglich.">
+<meta property="og:locale" content="de_DE">
+<script defer src="https://umami.rwpxe.com/script.js" data-website-id="cb5d0067-4455-44c8-a10b-fe5432756eea"></script>
+<link rel="icon" type="image/x-icon" href="../src/favicon.ico">
+<script src="../src/arcade-core.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #1d2530; color: #eef2f7;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; user-select: none; -webkit-user-select: none; }
+  #view { position: fixed; inset: 0; z-index: 1; }
+  #view canvas { display: block; width: 100%; height: 100%; outline: none; touch-action: none; }
+  .back-btn { position: fixed; top: calc(12px + env(safe-area-inset-top)); left: calc(12px + env(safe-area-inset-left)); z-index: 50; color: #e5edf7; text-decoration: none;
+    font-weight: 700; font-size: 0.9rem; background: rgba(20, 27, 38, 0.85); border: 1px solid rgba(148, 180, 220, 0.45); padding: 0 16px; min-height: 44px; display: inline-flex; align-items: center; border-radius: 999px; }
+  .back-btn:hover { background: #1e40af; color: #fff; }
+  .top-actions { position: fixed; top: calc(12px + env(safe-area-inset-top)); right: calc(12px + env(safe-area-inset-right)); z-index: 50; display: flex; gap: 8px; }
+  .action-btn { background: rgba(20, 27, 38, 0.85); border: 1px solid rgba(255,255,255,0.2); color: #eef2f7; padding: 0 12px; min-height: 44px; min-width: 44px; border-radius: 999px; cursor: pointer; font-size: 0.95rem; font-weight: 700; }
+  #top { position: fixed; top: calc(12px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 20; display: flex; gap: 8px; pointer-events: none; }
+  .pill { background: rgba(20, 27, 38, 0.85); border: 1px solid rgba(255,255,255,0.16); border-radius: 14px; padding: 5px 14px; text-align: center; min-width: 84px; }
+  .pill .k { font-size: 0.62rem; letter-spacing: 0.08em; text-transform: uppercase; color: #93a8c4; font-weight: 800; }
+  .pill .v { font-size: 1.15rem; font-weight: 900; color: #fde68a; }
+
+  #order { position: fixed; left: calc(12px + env(safe-area-inset-left)); top: calc(68px + env(safe-area-inset-top)); z-index: 20; width: 230px;
+    background: rgba(20, 27, 38, 0.86); border: 1px solid rgba(255,255,255,0.14); border-radius: 16px; padding: 12px; }
+  #order .cust { font-size: 0.78rem; color: #b8c6d8; font-weight: 700; }
+  #order .cname { font-size: 1.15rem; font-weight: 900; margin: 2px 0 8px; }
+  .cmp { position: relative; width: 100%; aspect-ratio: 2 / 1.15; border-radius: 12px; overflow: hidden; display: flex; border: 2px solid rgba(255,255,255,0.35); }
+  .cmp div { flex: 1; }
+  .cmp .lbl { position: absolute; bottom: 6px; font-size: 0.68rem; font-weight: 900; background: rgba(0,0,0,0.45); padding: 2px 7px; border-radius: 999px; flex: none; }
+  .cmp .lbl.l { left: 6px; } .cmp .lbl.r { right: 6px; }
+  #empty { display: flex; align-items: center; justify-content: center; font-size: 0.75rem; color: #64748b; font-weight: 800;
+    background: repeating-linear-gradient(45deg, #2a3442 0 8px, #222b37 8px 16px); }
+  #measure { margin-top: 8px; font-size: 0.8rem; line-height: 1.4; min-height: 2.6em; color: #cbd5e1; }
+  #measure b { color: #fde68a; }
+
+  #recipe { position: fixed; right: calc(12px + env(safe-area-inset-right)); top: calc(68px + env(safe-area-inset-top)); z-index: 20; width: 190px;
+    background: rgba(20, 27, 38, 0.86); border: 1px solid rgba(255,255,255,0.14); border-radius: 16px; padding: 10px 12px; font-size: 0.8rem; }
+  #recipe h3 { margin: 0 0 6px; font-size: 0.68rem; letter-spacing: 0.08em; text-transform: uppercase; color: #93a8c4; }
+  .rrow { display: flex; align-items: center; gap: 6px; margin: 3px 0; font-weight: 700; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.35); flex: none; }
+  .rrow span:last-child { margin-left: auto; color: #fde68a; }
+  #fill { height: 8px; border-radius: 4px; background: rgba(255,255,255,0.1); margin-top: 8px; overflow: hidden; }
+  #fill div { height: 100%; width: 0; background: linear-gradient(90deg, #60a5fa, #f59e0b); }
+
+  #bottom { position: fixed; left: 50%; bottom: calc(10px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 25; display: none; flex-direction: column; gap: 8px; align-items: center; width: min(820px, calc(100% - 16px)); }
+  #bottom.show { display: flex; }
+  #pigs { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+  .pig { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 8px 6px; min-width: 88px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.2);
+    background: rgba(20, 27, 38, 0.88); color: #e2e8f0; font-weight: 800; font-size: 0.72rem; cursor: pointer; touch-action: manipulation; }
+  .pig:hover { border-color: #fff; }
+  .pig:active { transform: translateY(1px); }
+  .pig .sw { width: 34px; height: 34px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.5); box-shadow: inset -4px -5px 8px rgba(0,0,0,0.3), inset 3px 3px 6px rgba(255,255,255,0.25); }
+  .pig kbd { font-size: 0.6rem; color: #94a3b8; font-family: inherit; }
+  #acts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+  .act { min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.22); background: rgba(20, 27, 38, 0.88); color: #e2e8f0; font-weight: 800; font-size: 0.85rem; cursor: pointer; }
+  .act.on { background: #1d4ed8; border-color: #93c5fd; }
+  .act.go { background: linear-gradient(180deg, #22c55e, #15803d); border-color: #86efac; color: #fff; }
+  .act:disabled { opacity: 0.4; cursor: default; }
+  #toast { position: fixed; left: 50%; top: 26%; transform: translate(-50%, -50%); z-index: 30; pointer-events: none; text-align: center; font-size: clamp(1.3rem, 4vw, 2.2rem);
+    font-weight: 900; color: #fff; text-shadow: 0 4px 18px rgba(0,0,0,0.7); opacity: 0; transition: opacity 0.25s; }
+  #toast small { display: block; font-size: 0.5em; color: #fde68a; margin-top: 4px; }
+
+  .overlay { position: fixed; inset: 0; z-index: 60; display: none; align-items: center; justify-content: center; background: rgba(10, 14, 22, 0.55); backdrop-filter: blur(3px); padding: 16px; }
+  .overlay.show { display: flex; }
+  .box { width: min(540px, 100%); max-height: calc(100vh - 32px); overflow: auto; background: linear-gradient(180deg, rgba(31, 41, 58, 0.97), rgba(18, 24, 35, 0.97));
+    border: 1px solid rgba(148, 180, 220, 0.5); border-radius: 20px; padding: 22px 24px; text-align: center; box-shadow: 0 20px 60px rgba(0,0,0,0.5); }
+  .box h1 { margin: 0 0 6px; font-size: 1.8rem; } .box h2 { margin: 0 0 6px; font-size: 1.35rem; }
+  .box p { margin: 8px 0; font-size: 0.92rem; line-height: 1.45; color: #cbd5e1; }
+  .big { width: 100%; margin-top: 12px; padding: 14px; border: 0; border-radius: 14px; font-size: 1.08rem; font-weight: 800; cursor: pointer; color: #1a1305; background: linear-gradient(90deg, #facc15, #f97316); }
+  .big.sec { background: rgba(255,255,255,0.08); color: #e2e8f0; border: 1px solid rgba(255,255,255,0.25); font-size: 0.95rem; padding: 11px; }
+  .help-list { text-align: left; font-size: 0.87rem; color: #cbd5e1; line-height: 1.5; padding-left: 18px; margin: 6px 0; }
+  .res-cmp { display: flex; height: 110px; border-radius: 14px; overflow: hidden; margin: 10px 0; border: 2px solid rgba(255,255,255,0.3); }
+  .res-cmp div { flex: 1; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 6px; font-size: 0.75rem; font-weight: 900; }
+  .res-cmp span { background: rgba(0,0,0,0.45); padding: 2px 8px; border-radius: 999px; }
+  .de { font-size: 2.2rem; font-weight: 900; margin: 4px 0; }
+  .recs { display: flex; gap: 10px; text-align: left; font-size: 0.8rem; }
+  .recs > div { flex: 1; background: rgba(255,255,255,0.05); border-radius: 10px; padding: 8px; }
+  .recs h4 { margin: 0 0 4px; font-size: 0.7rem; color: #93a8c4; text-transform: uppercase; letter-spacing: 0.06em; }
+  @media (max-width: 760px) {
+    #order { width: 160px; padding: 9px; } #order .cname { font-size: 0.95rem; } #measure { font-size: 0.72rem; }
+    #recipe { width: 140px; font-size: 0.72rem; }
+    .pig { min-width: 0; padding: 5px 6px; font-size: 0.62rem; } .pig .sw { width: 28px; height: 28px; } .pig kbd { display: none; }
+    .act { padding: 0 10px; font-size: 0.78rem; }
+  }
+  @media (max-width: 480px) {
+    #top { top: calc(62px + env(safe-area-inset-top)); }
+    #order, #recipe { top: calc(118px + env(safe-area-inset-top)); }
+    #recipe { width: 128px; }
+    .pig .nm { max-width: 46px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  }
+</style>
+</head>
+<body>
+<div id="view"></div>
+<a class="back-btn" href="../index.html">← Arcade</a>
+<div class="top-actions">
+  <button class="action-btn" id="helpBtn" title="Anleitung (H)">?</button>
+  <button class="action-btn" id="muteBtn" title="Ton (M)">🔊</button>
+</div>
+<div id="top">
+  <div class="pill"><div class="k">Auftrag</div><div class="v" id="hOrder">–</div></div>
+  <div class="pill"><div class="k">Punkte</div><div class="v" id="hPts">0</div></div>
+</div>
+<div id="order">
+  <div class="cust" id="oCust">–</div>
+  <div class="cname" id="oName">–</div>
+  <div class="cmp"><div id="swTarget"></div><div id="swMix"><div id="empty" style="height:100%">leer</div></div><span class="lbl l">Wunsch</span><span class="lbl r">Dein Eimer</span></div>
+  <div id="measure"></div>
+</div>
+<div id="recipe"><h3>Im Eimer</h3><div id="rList"></div><div id="fill"><div></div></div></div>
+<div id="bottom">
+  <div id="pigs"></div>
+  <div id="acts">
+    <button class="act" id="bFine" title="Feindosierung ¼ Schuss (Shift halten)">¼ Fein</button>
+    <button class="act" id="bUndo" title="Rückgängig (Backspace)">↶ Zurück</button>
+    <button class="act" id="bClear" title="Eimer leeren">🗑 Leeren</button>
+    <button class="act" id="bMeasure" title="Farbmessgerät (Q)">📟 Messen (2)</button>
+    <button class="act go" id="bSubmit" title="Abgeben (Enter)">✓ Abgeben</button>
+  </div>
+</div>
+<div id="toast"></div>
+
+<div class="overlay show" id="menu">
+  <div class="box">
+    <h1>🎨 Farbmischer 3D</h1>
+    <p>Du stehst an der Tönmaschine im Baumarkt. Zehn Kunden wollen ihre Wunschfarbe – du dosierst aus <b>sieben Pigmenten</b> und kommst so nah wie möglich heran. Gemischt wird wie mit echter Farbe: <b>Gelb + Blau ergibt Grün</b>, Schwarz und Phthaloblau sind sehr ergiebig.</p>
+    <p>Bewertet wird mit dem Farbabstand <b>ΔE 2000</b>: unter 1 sieht niemand einen Unterschied.</p>
+    <p id="bestLbl" style="color:#fde68a;font-weight:800"></p>
+    <button class="big" id="startBtn">Schicht beginnen</button>
+    <button class="big sec" id="howBtn">Anleitung</button>
+  </div>
+</div>
+<div class="overlay" id="help">
+  <div class="box">
+    <h2>So mischst du</h2>
+    <ul class="help-list">
+      <li><b>Pigment antippen</b> (oder Taste <b>1–7</b>): Die Maschine gibt einen Schuss in den Eimer. Mit <b>¼ Fein</b> oder gedrückter <b>Shift</b>-Taste nur einen Viertelschuss.</li>
+      <li>Es zählt nur das <b>Verhältnis</b> der Pigmente, nicht die Menge. Maximal 40 Schuss passen in den Eimer.</li>
+      <li><b>Weiß</b> hellt auf, <b>Schwarz</b> dunkelt ab – beides sehr vorsichtig. Für Grün: Gelb + Phthaloblau. Für Violett: Magenta + Ultramarin. Braun: Rot + Gelb + etwas Schwarz.</li>
+      <li><b>Messen (Q):</b> zweimal pro Auftrag zeigt das Farbmessgerät den Abstand und ob die Farbe zu hell, zu blass oder zu gelblich ist.</li>
+      <li><b>Zurück</b> nimmt den letzten Schuss heraus, <b>Leeren</b> fängt neu an. <b>Abgeben (Enter)</b>, wenn du zufrieden bist.</li>
+      <li>Punkte: 100 − 7 × ΔE. Ab ΔE 14 ist der Kunde weg.</li>
+    </ul>
+    <button class="big" id="helpClose">Verstanden</button>
+  </div>
+</div>
+<div class="overlay" id="result">
+  <div class="box">
+    <h2 id="rTitle">–</h2>
+    <div class="res-cmp"><div id="rT"><span>Wunsch</span></div><div id="rM"><span>Deine Mischung</span></div></div>
+    <div class="de" id="rDe">ΔE –</div>
+    <p id="rText"></p>
+    <div class="recs"><div><h4>Rezept des Kunden</h4><div id="rRecT"></div></div><div><h4>Dein Rezept</h4><div id="rRecM"></div></div></div>
+    <button class="big" id="rNext">Nächster Kunde</button>
+  </div>
+</div>
+
+<script>
+'use strict';
+// ===== Farb-Engine (spektral, Kubelka-Munk) =====
+const LAMBDA = []; for (let l = 400; l <= 700; l += 10) LAMBDA.push(l);
+const NL = LAMBDA.length;
+const g = (x, mu, s1, s2) => { const t = (x - mu) / (x < mu ? s1 : s2); return Math.exp(-0.5 * t * t); };
+// CIE-1931-Normspektralwertkurven (analytische Näherung nach Wyman, Sloan & Shirley 2013)
+const CMF = LAMBDA.map(l => [
+  1.056 * g(l, 599.8, 37.9, 31.0) + 0.362 * g(l, 442.0, 16.0, 26.7) - 0.065 * g(l, 501.1, 20.4, 26.2),
+  0.821 * g(l, 568.8, 46.9, 40.5) + 0.286 * g(l, 530.9, 16.3, 31.1),
+  1.217 * g(l, 437.0, 11.8, 36.0) + 0.681 * g(l, 459.0, 26.0, 13.8)]);
+const M_XYZ2RGB = [[3.2406, -1.5372, -0.4986], [-0.9689, 1.8758, 0.0415], [0.0557, -0.2040, 1.0570]];
+function specToXYZ(R) { let X = 0, Y = 0, Z = 0; for (let i = 0; i < NL; i++) { X += R[i] * CMF[i][0]; Y += R[i] * CMF[i][1]; Z += R[i] * CMF[i][2]; } return [X, Y, Z]; }
+const xyzToLin = ([X, Y, Z]) => M_XYZ2RGB.map(r => r[0] * X + r[1] * Y + r[2] * Z);
+const WHITE_LIN = xyzToLin(specToXYZ(new Array(NL).fill(1)));
+const encode = v => { v = Math.max(0, Math.min(1, v)); return v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055; };
+// Reflexionsspektrum → sRGB (0..1), Weißabgleich so, dass R = 1 exakt Weiß ergibt
+function specToRGB(R) { const lin = xyzToLin(specToXYZ(R)); return lin.map((v, i) => encode(v / WHITE_LIN[i])); }
+const sig = (l, c, w) => 1 / (1 + Math.exp(-(l - c) / w));
+const PIGMENTS = [
+  { id: 'weiss', name: 'Titanweiß', strength: 1.0, R: l => 0.9 - 0.06 * Math.exp(-(l - 400) / 15) },
+  { id: 'gelb', name: 'Kadmiumgelb', strength: 1.1, R: l => 0.05 + 0.83 * sig(l, 512, 11) },
+  { id: 'rot', name: 'Kadmiumrot', strength: 1.5, R: l => 0.045 + 0.8 * sig(l, 598, 9) },
+  { id: 'magenta', name: 'Magenta', strength: 1.8, R: l => 0.05 + 0.72 * sig(l, 605, 14) + 0.32 * Math.exp(-Math.pow((l - 420) / 32, 2)) },
+  { id: 'phthalo', name: 'Phthaloblau', strength: 3.0, R: l => 0.035 + 0.42 * Math.exp(-Math.pow((l - 470) / 38, 2)) + 0.04 * sig(l, 690, 8) },
+  { id: 'ultra', name: 'Ultramarin', strength: 1.6, R: l => 0.04 + 0.5 * Math.exp(-Math.pow((l - 445) / 34, 2)) + 0.18 * sig(l, 680, 12) },
+  { id: "schwarz", name: "Eisenoxidschwarz", strength: 3.2, R: l => 0.022 }
+];
+for (const p of PIGMENTS) { p.refl = LAMBDA.map(p.R); p.ks = p.refl.map(r => (1 - r) * (1 - r) / (2 * r)); p.rgb = specToRGB(p.refl); }
+// Mischung nach Kubelka-Munk (Ein-Konstanten-Theorie): K/S addiert sich gewichtet nach Anteil × Farbstärke
+function mixSpectrum(units) {
+  let tot = 0; for (let i = 0; i < PIGMENTS.length; i++) tot += (units[i] || 0) * PIGMENTS[i].strength;
+  if (tot <= 0) return null;
+  const R = new Array(NL);
+  for (let k = 0; k < NL; k++) {
+    let ks = 0; for (let i = 0; i < PIGMENTS.length; i++) if (units[i]) ks += units[i] * PIGMENTS[i].strength / tot * PIGMENTS[i].ks[k];
+    R[k] = 1 + ks - Math.sqrt(ks * ks + 2 * ks);
+  }
+  return R;
+}
+function mixRGB(units) { const R = mixSpectrum(units); return R ? specToRGB(R) : null; }
+// sRGB → CIELAB (D65) und CIEDE2000
+function rgbToLab(rgb) {
+  const lin = rgb.map(v => v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
+  const X = (0.4124 * lin[0] + 0.3576 * lin[1] + 0.1805 * lin[2]) / 0.95047, Y = 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2], Z = (0.0193 * lin[0] + 0.1192 * lin[1] + 0.9505 * lin[2]) / 1.08883;
+  const f = t => t > 216 / 24389 ? Math.cbrt(t) : (24389 / 27 * t + 16) / 116;
+  const fx = f(X), fy = f(Y), fz = f(Z);
+  return [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)];
+}
+function deltaE2000(l1, l2) {
+  const [L1, a1, b1] = l1, [L2, a2, b2] = l2, rad = Math.PI / 180;
+  const C1 = Math.hypot(a1, b1), C2 = Math.hypot(a2, b2), Cm = (C1 + C2) / 2;
+  const G = 0.5 * (1 - Math.sqrt(Math.pow(Cm, 7) / (Math.pow(Cm, 7) + Math.pow(25, 7))));
+  const a1p = (1 + G) * a1, a2p = (1 + G) * a2;
+  const C1p = Math.hypot(a1p, b1), C2p = Math.hypot(a2p, b2);
+  const hp = (a, b) => { if (a === 0 && b === 0) return 0; let h = Math.atan2(b, a) / rad; return h < 0 ? h + 360 : h; };
+  const h1p = hp(a1p, b1), h2p = hp(a2p, b2);
+  const dLp = L2 - L1, dCp = C2p - C1p;
+  let dhp = 0; if (C1p * C2p !== 0) { dhp = h2p - h1p; if (dhp > 180) dhp -= 360; else if (dhp < -180) dhp += 360; }
+  const dHp = 2 * Math.sqrt(C1p * C2p) * Math.sin(dhp * rad / 2);
+  const Lpm = (L1 + L2) / 2, Cpm = (C1p + C2p) / 2;
+  let hpm = h1p + h2p; if (C1p * C2p !== 0) { if (Math.abs(h1p - h2p) > 180) hpm = h1p + h2p < 360 ? (h1p + h2p + 360) / 2 : (h1p + h2p - 360) / 2; else hpm = (h1p + h2p) / 2; }
+  const T = 1 - 0.17 * Math.cos((hpm - 30) * rad) + 0.24 * Math.cos(2 * hpm * rad) + 0.32 * Math.cos((3 * hpm + 6) * rad) - 0.2 * Math.cos((4 * hpm - 63) * rad);
+  const dTh = 30 * Math.exp(-Math.pow((hpm - 275) / 25, 2));
+  const Rc = 2 * Math.sqrt(Math.pow(Cpm, 7) / (Math.pow(Cpm, 7) + Math.pow(25, 7)));
+  const Sl = 1 + 0.015 * Math.pow(Lpm - 50, 2) / Math.sqrt(20 + Math.pow(Lpm - 50, 2)), Sc = 1 + 0.045 * Cpm, Sh = 1 + 0.015 * Cpm * T;
+  const Rt = -Math.sin(2 * dTh * rad) * Rc;
+  return Math.sqrt(Math.pow(dLp / Sl, 2) + Math.pow(dCp / Sc, 2) + Math.pow(dHp / Sh, 2) + Rt * (dCp / Sc) * (dHp / Sh));
+}
+const AC = window.ArcadeCore || null;
+const ORDERS = 10, MAX_UNITS = 40;
+const BZ = 0.24;   // Eimer steht vorne auf der Ablage, damit man hineinsehen kann
+const hex = c => '#' + c.map(v => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).padStart(2, '0')).join('');
+const $ = id => document.getElementById(id);
+
+// =====================================================================
+//  Farbnamen & Kunden
+// =====================================================================
+function colorName(rgb) {
+  const [L, a, b] = rgbToLab(rgb), C = Math.hypot(a, b);
+  let h = Math.atan2(b, a) * 180 / Math.PI; if (h < 0) h += 360;
+  const lv = L > 72 && C < 55 ? 0 : L < 40 ? 2 : 1;
+  if (C < 7) return ['Seidengrau', 'Steingrau', 'Anthrazit'][lv];
+  if (h >= 30 && h < 95 && L < 52 && C < 48) return L < 32 ? 'Schokobraun' : 'Haselnussbraun';
+  const T = [
+    [20, ['Rosé', 'Fuchsia', 'Brombeer']], [45, ['Lachsrot', 'Ziegelrot', 'Weinrot']], [70, ['Apricot', 'Mandarine', 'Kupfer']],
+    [100, ['Vanille', 'Senfgelb', 'Ocker']], [130, ['Limette', 'Pistazie', 'Oliv']], [170, ['Mint', 'Salbeigrün', 'Tannengrün']],
+    [220, ['Aqua', 'Türkis', 'Petrol']], [265, ['Himmelblau', 'Taubenblau', 'Nachtblau']], [305, ['Lavendel', 'Kobaltblau', 'Indigo']],
+    [345, ['Flieder', 'Violett', 'Aubergine']], [361, ['Rosé', 'Fuchsia', 'Brombeer']]];
+  for (const [lim, names] of T) if (h < lim) return (C < 18 && lv !== 2 ? 'Gedecktes ' : '') + names[lv];
+  return 'Sonderton';
+}
+const CUSTOMERS = ['Frau Becker', 'Herr Yılmaz', 'Familie Schulze', 'Frau Nowak', 'Herr Krause', 'Malermeister Wolf', 'Frau Hoffmann', 'Herr Lindqvist', 'Oma Erna', 'Kita Sonnenschein', 'Herr Bauer', 'Frau Demir'];
+const OBJECTS = ['fürs Kinderzimmer', 'für den Gartenzaun', 'für die Haustür', 'für die Küchenwand', 'für die Fensterläden', 'fürs Gartenhaus', 'fürs Badezimmer', 'für die alte Kommode', 'für die Vespa', 'fürs Treppenhaus', 'für den Hühnerstall', 'für die Bühnenkulisse'];
+
+// =====================================================================
+//  Renderer & Szene
+// =====================================================================
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
+$('view').appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x2b3440);
+scene.fog = new THREE.Fog(0x2b3440, 9, 26);
+const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.02, 60);
+const srgb = h => new THREE.Color(h).convertSRGBToLinear();
+const mat = (h, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: srgb(h), roughness: 0.6 }, o));
+const linCol = rgb => new THREE.Color(rgb[0], rgb[1], rgb[2]).convertSRGBToLinear();
+function canvasTex(w, h, draw, rep) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); }
+  return t;
+}
+function roundedBox(w, h, d, r) {
+  const rr = Math.max(0.001, Math.min(r * 0.9, (w - 2 * r) * 0.49, (h - 2 * r) * 0.49));
+  const s = new THREE.Shape(), W = w - 2 * r, H = h - 2 * r, x = -W / 2, y = -H / 2;
+  s.moveTo(x + rr, y); s.lineTo(x + W - rr, y); s.quadraticCurveTo(x + W, y, x + W, y + rr); s.lineTo(x + W, y + H - rr); s.quadraticCurveTo(x + W, y + H, x + W - rr, y + H);
+  s.lineTo(x + rr, y + H); s.quadraticCurveTo(x, y + H, x, y + H - rr); s.lineTo(x, y + rr); s.quadraticCurveTo(x, y, x + rr, y);
+  const g = new THREE.ExtrudeGeometry(s, { depth: Math.max(0.001, d - 2 * r), bevelEnabled: true, bevelThickness: r, bevelSize: r, bevelSegments: 3, curveSegments: 6 });
+  g.translate(0, 0, -(d - 2 * r) / 2); return g;
+}
+const shadow = o => { o.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } }); return o; };
+(function env() {
+  const g = new THREE.SphereGeometry(20, 24, 12), p = g.attributes.position, cols = [], c = new THREE.Color();
+  for (let i = 0; i < p.count; i++) { const h = p.getY(i) / 20; c.setRGB(0.55, 0.58, 0.62).lerp(new THREE.Color(1, 1, 1), Math.max(0, h) * 0.8); if (h < 0) c.setRGB(0.25, 0.26, 0.28); cols.push(c.r, c.g, c.b); }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+  const es = new THREE.Scene(); es.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
+  const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(es, 0.04).texture; pm.dispose();
+})();
+scene.add(new THREE.HemisphereLight(0xffffff, 0x555a60, 0.55));
+const sun = new THREE.DirectionalLight(0xffffff, 0.95); sun.position.set(2.5, 6, 4); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 1, far: 15 }); sun.shadow.bias = -0.0004; scene.add(sun);
+const spot = new THREE.SpotLight(0xffffff, 0.8, 6, 0.5, 0.6, 1.5); spot.position.set(0, 2.6, 1.4); spot.target.position.set(0, 0.6, 0.24); scene.add(spot, spot.target);
+
+// =====================================================================
+//  Baumarkt: Boden, Rückwand, Regale mit Eimern, Deckenlicht, Schild
+// =====================================================================
+const floorTex = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#9aa0a6'; g.fillRect(0, 0, w, h); for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { g.fillStyle = (i + j) % 2 ? '#a7adb3' : '#949aa0'; g.fillRect(i * 128 + 2, j * 128 + 2, 124, 124); }
+  for (let k = 0; k < 900; k++) { g.fillStyle = `rgba(0,0,0,${Math.random() * 0.06})`; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); } }, [20, 20]);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.35, metalness: 0.05 }));
+floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+const wall = new THREE.Mesh(new THREE.PlaneGeometry(40, 8), mat(0xd9dde2, { roughness: 0.9 })); wall.position.set(0, 4, -3.2); scene.add(wall);
+(function shelves() {
+  const metal = mat(0x2563eb, { roughness: 0.5, metalness: 0.4 }), board = mat(0xc7ccd3, { roughness: 0.5, metalness: 0.3 });
+  const bucketGeo = new THREE.CylinderGeometry(0.13, 0.115, 0.22, 16); bucketGeo.translate(0, 0.11, 0);
+  const lidGeo = new THREE.CylinderGeometry(0.135, 0.135, 0.025, 16); lidGeo.translate(0, 0.232, 0);
+  const pos = [];
+  for (const sx of [-3.2, -1.6, 1.6, 3.2]) {
+    for (const x of [-0.75, 0.75]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.4, 0.06), metal); p.position.set(sx + x, 1.2, -2.6); scene.add(p); }
+    for (let i = 0; i < 4; i++) { const y = 0.15 + i * 0.6; const b = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.04, 0.55), board); b.position.set(sx, y, -2.85); b.receiveShadow = true; scene.add(b);
+      for (let k = 0; k < 5; k++) pos.push([sx - 0.6 + k * 0.3, y + 0.02, -2.85 + (Math.random() - 0.5) * 0.08]); }
+  }
+  const body = new THREE.InstancedMesh(bucketGeo, mat(0xf4f5f7, { roughness: 0.45 }), pos.length), lid = new THREE.InstancedMesh(lidGeo, mat(0xffffff, { roughness: 0.4 }), pos.length);
+  const m = new THREE.Matrix4(), c = new THREE.Color();
+  pos.forEach((p, i) => { m.makeTranslation(p[0], p[1], p[2]); body.setMatrixAt(i, m); lid.setMatrixAt(i, m); c.setHSL(Math.random(), 0.45 + Math.random() * 0.4, 0.35 + Math.random() * 0.35); lid.setColorAt(i, c); });
+  body.castShadow = true; scene.add(body, lid);
+  const sTex = canvasTex(512, 128, (g, w, h) => { g.fillStyle = '#1e3a8a'; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; g.font = 'bold 64px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Farben & Lacke', w / 2, h / 2 + 2); });
+  const sign = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.6, 0.04), [mat(0x1e3a8a), mat(0x1e3a8a), mat(0x1e3a8a), mat(0x1e3a8a), new THREE.MeshStandardMaterial({ map: sTex, emissive: 0xffffff, emissiveMap: sTex, emissiveIntensity: 0.25 }), mat(0x1e3a8a)]);
+  sign.position.set(0, 3.1, -2.4); scene.add(sign);
+  for (const x of [-2.5, 0, 2.5]) { const l = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.04, 0.3), new THREE.MeshBasicMaterial({ color: 0xffffff })); l.position.set(x, 4.2, -0.5); scene.add(l); }
+})();
+
+// =====================================================================
+//  Tönmaschine: Gehäuse mit Nische, Düsenkopf, Kanister-Karussell, Display
+// =====================================================================
+const machine = new THREE.Group(); scene.add(machine);
+const bodyMat = new THREE.MeshPhysicalMaterial({ color: srgb(0xe9ecef), roughness: 0.35, metalness: 0.1, clearcoat: 0.5 });
+const darkMat = mat(0x2d333b, { roughness: 0.5, metalness: 0.3 });
+const steel = new THREE.MeshStandardMaterial({ color: 0xd6dbe0, metalness: 0.9, roughness: 0.28 });
+(function buildMachine() {
+  const lower = new THREE.Mesh(roundedBox(0.86, 0.5, 0.64, 0.03), bodyMat); lower.position.set(0, 0.25, -0.05); machine.add(lower);
+  const upper = new THREE.Mesh(roundedBox(0.86, 0.26, 0.64, 0.03), bodyMat); upper.position.set(0, 0.93, -0.05); machine.add(upper);
+  for (const sx of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.32, 0.64), bodyMat); p.position.set(sx * 0.36, 0.66, -0.05); machine.add(p); }
+  const backP = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.32, 0.03), darkMat); backP.position.set(0, 0.66, -0.35); machine.add(backP);
+  const grille = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#4b5563'; g.fillRect(0, 0, w, h); g.fillStyle = '#1f2937'; for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { g.beginPath(); g.arc(8 + i * 16, 8 + j * 16, 5, 0, 7); g.fill(); } }, [3, 3]);
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.012, 0.62), new THREE.MeshStandardMaterial({ map: grille, metalness: 0.6, roughness: 0.4 })); plate.position.set(0, 0.506, 0.08); machine.add(plate);
+  const lip = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.03, 0.02), steel); lip.position.set(0, 0.515, 0.39); machine.add(lip);
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.87, 0.04, 0.005), mat(0xf97316, { roughness: 0.4 })); stripe.position.set(0, 0.42, 0.272); machine.add(stripe);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const f = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, 0.03, 12), darkMat); f.position.set(sx * 0.36, 0.015, -0.05 + sz * 0.26); machine.add(f); }
+  // Düsenkopf
+  const arm = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.03, 0.2), bodyMat); arm.position.set(0, 0.835, 0.2); machine.add(arm);
+  const head = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.045, 0.06, 24), steel); head.position.set(0, 0.8, BZ); machine.add(head);
+  for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2; const n = new THREE.Mesh(new THREE.ConeGeometry(0.008, 0.03, 8), darkMat); n.rotation.x = Math.PI; n.position.set(Math.cos(a) * 0.028, 0.757, BZ + Math.sin(a) * 0.028); machine.add(n); }
+  // Bedienfeld
+  machine.userData.screenTex = canvasTex(512, 256, () => {});
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.15), new THREE.MeshBasicMaterial({ map: machine.userData.screenTex, toneMapped: false })); screen.position.set(0.18, 0.95, 0.273); machine.add(screen);
+  const bezel = new THREE.Mesh(roundedBox(0.33, 0.18, 0.012, 0.005), darkMat); bezel.position.set(0.18, 0.95, 0.266); machine.add(bezel);
+  const logoTex = canvasTex(256, 64, (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = '#334155'; g.font = 'bold 36px sans-serif'; g.textBaseline = 'middle'; g.fillText('TÖNSTATION', 6, h / 2); });
+  const logo = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.07), new THREE.MeshStandardMaterial({ map: logoTex, transparent: true })); logo.position.set(-0.22, 0.95, 0.273); machine.add(logo);
+  const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.012, 10, 8), new THREE.MeshBasicMaterial({ color: 0x22c55e })); lamp.position.set(-0.36, 0.95, 0.275); machine.add(lamp); machine.userData.lamp = lamp;
+})();
+shadow(machine);
+// Karussell mit 7 Pigment-Kanistern
+const carousel = new THREE.Group(); carousel.position.set(0, 1.065, -0.05); machine.add(carousel);
+const CAR_R = 0.27;
+const canisters = [];
+(function buildCarousel() {
+  const disk = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.025, 48), darkMat); carousel.add(disk);
+  const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.36, 16), steel); axle.position.y = 0.18; carousel.add(axle);
+  PIGMENTS.forEach((p, i) => {
+    const g = new THREE.Group(); const a = i / PIGMENTS.length * Math.PI * 2;
+    g.position.set(Math.sin(a) * CAR_R, 0.0125, Math.cos(a) * CAR_R); g.rotation.y = a;
+    const can = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 0.28, 28), steel); can.position.y = 0.14; g.add(can);
+    for (const y of [0.02, 0.27]) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.068, 0.005, 6, 28), steel); r.rotation.x = Math.PI / 2; r.position.y = y; g.add(r); }
+    const lblTex = canvasTex(256, 96, (c, w, h) => { const col = hex(p.rgb); c.fillStyle = col; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.fillRect(0, 62, w, 34);
+      c.fillStyle = '#111'; c.font = 'bold 22px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(`${i + 1} · ${p.name}`, w / 2, 79); });
+    const lbl = new THREE.Mesh(new THREE.CylinderGeometry(0.0695, 0.0695, 0.12, 28, 1, true, -Math.PI / 2, Math.PI), new THREE.MeshStandardMaterial({ map: lblTex, roughness: 0.5 })); lbl.position.y = 0.15; g.add(lbl);
+    const capCol = new THREE.MeshPhysicalMaterial({ color: linCol(p.rgb), roughness: 0.3, clearcoat: 0.8 });
+    const lid = new THREE.Mesh(new THREE.SphereGeometry(0.069, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), capCol); lid.scale.y = 0.45; lid.position.y = 0.28; g.add(lid);
+    const motor = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.05, 14), darkMat); motor.position.y = 0.33; g.add(motor);
+    const pump = new THREE.Mesh(roundedBox(0.05, 0.06, 0.04, 0.008), darkMat); pump.position.set(0, 0.04, 0.085); g.add(pump);
+    const hose = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0.03, 0.1), new THREE.Vector3(0, -0.01, 0.12), new THREE.Vector3(0, -0.03, 0.06)]), 8, 0.006, 6), mat(0x94a3b8, { transparent: true, opacity: 0.8 })); g.add(hose);
+    const glow = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.006, 6, 28), new THREE.MeshBasicMaterial({ color: 0x22c55e, toneMapped: false })); glow.rotation.x = Math.PI / 2; glow.position.y = 0.002; glow.visible = false; g.add(glow);
+    shadow(g); carousel.add(g); canisters.push({ g, glow, a });
+  });
+})();
+
+// =====================================================================
+//  Farbeimer (Lathe-Profil), Henkel, Etikett, Farbfläche mit Wirbel-Shader, Deckel
+// =====================================================================
+const bucket = new THREE.Group(); bucket.position.set(0, 0.512, BZ); machine.add(bucket);
+const plastic = new THREE.MeshPhysicalMaterial({ color: srgb(0xf5f6f8), roughness: 0.42, clearcoat: 0.3, side: THREE.DoubleSide });
+(function buildBucket() {
+  const V = (x, y) => new THREE.Vector2(x, y);
+  const prof = [V(0, 0), V(0.098, 0), V(0.103, 0.004), V(0.106, 0.012), V(0.108, 0.05), V(0.112, 0.053), V(0.111, 0.058), V(0.116, 0.14), V(0.12, 0.143), V(0.119, 0.148),
+    V(0.123, 0.185), V(0.129, 0.188), V(0.13, 0.198), V(0.121, 0.2), V(0.116, 0.194), V(0.1, 0.012), V(0, 0.012)];
+  const b = new THREE.Mesh(new THREE.LatheGeometry(prof, 48), plastic); bucket.add(b);
+  for (const s of [-1, 1]) { const ear = new THREE.Mesh(roundedBox(0.03, 0.03, 0.02, 0.006), plastic); ear.position.set(s * 0.127, 0.17, 0); ear.rotation.y = Math.PI / 2; bucket.add(ear); }
+  const pts = []; for (let i = 0; i <= 24; i++) { const t = i / 24 * Math.PI; pts.push(new THREE.Vector3(-Math.cos(t) * 0.133, 0.17 + Math.sin(t) * 0.07, -Math.sin(t) * 0.1)); }
+  const handle = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.0035, 6), steel); bucket.add(handle);
+  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.08, 12), mat(0x1f2937)); grip.rotation.z = Math.PI / 2; grip.position.set(0, 0.24, -0.1); bucket.add(grip);
+  const lTex = canvasTex(512, 128, (g, w, h) => { g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h); g.fillStyle = '#1e293b'; g.font = 'bold 40px sans-serif'; g.fillText('Innenfarbe matt', 20, 50); g.font = '28px sans-serif'; g.fillStyle = '#475569'; g.fillText('2,5 Liter · getönt', 20, 95); });
+  const label = new THREE.Mesh(new THREE.CylinderGeometry(0.1145, 0.1115, 0.07, 32, 1, true, -1.0, 2.0), new THREE.MeshStandardMaterial({ map: lTex, roughness: 0.5 })); label.position.y = 0.1; bucket.add(label);
+  bucket.userData.stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.1152, 0.1148, 0.014, 32, 1, true, -1.0, 2.0), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 }));
+  bucket.userData.stripe.position.y = 0.058; bucket.add(bucket.userData.stripe);
+})();
+shadow(bucket);
+const paintMat = new THREE.ShaderMaterial({
+  uniforms: { uBase: { value: new THREE.Vector3(1, 1, 1) }, uDrop: { value: new THREE.Vector3(1, 1, 1) }, uT: { value: 10 }, uTime: { value: 0 }, uRip: { value: 10 } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+  // Farben kommen als sRGB-Werte und werden unverändert ausgegeben: die Eimerfarbe stimmt exakt mit der Mischung überein
+  fragmentShader: `uniform vec3 uBase, uDrop; uniform float uT, uTime, uRip; varying vec2 vUv;
+    void main(){ vec2 p = vUv * 2.0 - 1.0; float r = length(p); float a = atan(p.y, p.x);
+      float sw = sin(a * 3.0 + r * 11.0 - uTime * 2.2 - uT * 3.0);
+      float streak = smoothstep(0.35, 1.0, sw) * exp(-uT * 1.1) * (1.0 - smoothstep(0.75, 1.0, r));
+      vec3 c = mix(uBase, uDrop, clamp(streak, 0.0, 1.0) * 0.9);
+      float rip = sin((r - uRip * 0.35) * 60.0) * exp(-uRip * 2.5) * exp(-abs(r - uRip * 0.35) * 8.0);
+      c += rip * 0.06;
+      float hl = smoothstep(0.32, 0.0, length(p - vec2(-0.42, 0.4))) * 0.16;
+      c = c + hl * (1.0 - c);
+      c *= 1.0 - smoothstep(0.85, 1.0, r) * 0.18;
+      gl_FragColor = vec4(c, 1.0); }`
+});
+const paint = new THREE.Mesh(new THREE.CircleGeometry(1, 48), paintMat); paint.rotation.x = -Math.PI / 2; paint.visible = false; bucket.add(paint);
+const stream = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.004, 1, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false })); stream.visible = false; machine.add(stream);
+const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.134, 0.134, 0.022, 40), plastic); lid.visible = false; shadow(lid); machine.add(lid);
+
+// Beistelltisch links: Farbfächer & Auftragszettel, rechts: Farbmessgerät
+const fan = new THREE.Group();
+(function sideTables() {
+  const wood = mat(0xb08055, { roughness: 0.6 });
+  for (const sx of [-1, 1]) {
+    const t = new THREE.Group(); t.position.set(sx * 0.95, 0, 0.05); scene.add(t);
+    const top = new THREE.Mesh(roundedBox(0.7, 0.04, 0.55, 0.01), wood); top.position.y = 0.78; t.add(top);
+    for (const lx of [-0.3, 0.3]) for (const lz of [-0.22, 0.22]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.76, 0.04), darkMat); leg.position.set(lx, 0.38, lz); t.add(leg); }
+    shadow(t);
+    if (sx < 0) { fan.position.set(0.02, 0.8, 0.02); fan.rotation.set(-0.95, 0.35, 0); t.add(fan);
+      const noteTex = canvasTex(256, 320, () => {}); fan.userData.noteTex = noteTex;
+      const note = new THREE.Mesh(new THREE.PlaneGeometry(0.15, 0.19), new THREE.MeshStandardMaterial({ map: noteTex, roughness: 0.9 })); note.rotation.set(-Math.PI / 2, 0, 0.25); note.position.set(-0.2, 0.802, 0.12); t.add(note);
+      const pen = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.14, 8), mat(0x2563eb)); pen.rotation.set(Math.PI / 2, 0, 0.9); pen.position.set(-0.08, 0.806, 0.16); t.add(pen);
+    } else {
+      const dev = new THREE.Group(); dev.position.set(-0.05, 0.8, 0.05); dev.rotation.y = -0.4; t.add(dev);
+      const body = new THREE.Mesh(roundedBox(0.09, 0.035, 0.17, 0.012), mat(0x1f2937, { roughness: 0.4 })); body.position.y = 0.018; dev.add(body);
+      const scrTex = canvasTex(256, 160, () => {}); dev.userData.tex = scrTex;
+      const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.065, 0.045), new THREE.MeshBasicMaterial({ map: scrTex, toneMapped: false })); scr.rotation.x = -Math.PI / 2; scr.position.set(0, 0.037, -0.025); dev.add(scr);
+      const aper = new THREE.Mesh(new THREE.TorusGeometry(0.015, 0.004, 8, 20), steel); aper.rotation.x = -Math.PI / 2; aper.position.set(0, 0.037, 0.05); dev.add(aper);
+      for (let k = 0; k < 3; k++) { const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.004, 12), mat(0x60a5fa)); btn.position.set(-0.02 + k * 0.02, 0.037, 0.02); dev.add(btn); }
+      shadow(dev); window.meter = dev;
+      for (let k = 0; k < 3; k++) { const e = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.115, 0.22, 24), plastic); e.position.set(0.18, 0.91 + k * 0.0, -0.12 + k * 0.0); if (k) e.position.set(0.18, 0.91 + k * 0.225, -0.12); t.add(e); }
+    }
+  }
+})();
+function drawNote(cust, obj, name) {
+  const t = fan.userData.noteTex, c = t.image, g = c.getContext('2d');
+  g.fillStyle = '#fef9c3'; g.fillRect(0, 0, 256, 320);
+  g.strokeStyle = 'rgba(96,165,250,0.5)'; for (let y = 60; y < 320; y += 28) { g.beginPath(); g.moveTo(10, y); g.lineTo(246, y); g.stroke(); }
+  g.fillStyle = '#1e3a8a'; g.font = 'italic bold 26px Georgia, serif'; g.fillText('Auftrag', 16, 40);
+  g.font = 'italic 24px Georgia, serif'; g.fillText(cust, 16, 84); g.fillText(obj, 16, 112); g.fillText('Farbton:', 16, 168); g.font = 'italic bold 26px Georgia, serif'; g.fillText(name, 16, 198);
+  t.needsUpdate = true;
+}
+// Farbfächer: Musterkarten im Fächer, die Zielfarbe in der Mitte herausgezogen
+function buildFan(targetUnits) {
+  while (fan.children.length) fan.remove(fan.children[0]);
+  const cardGeo = roundedBox(0.05, 0.22, 0.003, 0.0012); cardGeo.translate(0, 0.11, 0);
+  const variants = [];
+  for (let k = -4; k <= 4; k++) {
+    const u = targetUnits.slice();
+    if (k < 0) u[0] = (u[0] || 0) + (-k) * 1.5; else if (k > 0) u[6] = (u[6] || 0) + k * 0.12;
+    variants.push(k === 0 ? TARGET.rgb : mixRGB(u));
+  }
+  variants.forEach((rgb, i) => {
+    const k = i - 4;
+    const m = k === 0 ? new THREE.MeshBasicMaterial({ color: linCol(rgb), toneMapped: false }) : new THREE.MeshStandardMaterial({ color: linCol(rgb), roughness: 0.5 });
+    const card = new THREE.Mesh(cardGeo, m); card.rotation.z = -k * 0.13; card.position.z = i * 0.0035; if (k === 0) { card.position.y = 0.035; card.position.z = 0.04; }
+    card.castShadow = true; fan.add(card);
+  });
+  const rivet = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.05, 12), steel); rivet.rotation.x = Math.PI / 2; rivet.position.set(0, 0.01, 0.02); fan.add(rivet);
+}
+function drawScreen() {
+  const t = machine.userData.screenTex, c = t.image, g = c.getContext('2d');
+  g.fillStyle = '#0b1220'; g.fillRect(0, 0, 512, 256);
+  g.fillStyle = '#38bdf8'; g.font = 'bold 34px monospace'; g.fillText(`AUFTRAG ${Math.min(G.order + 1, ORDERS)}/${ORDERS}`, 20, 50);
+  g.fillStyle = '#e2e8f0'; g.font = '28px monospace'; g.fillText(`DOSIERT: ${fmtU(totalUnits())} SCHUSS`, 20, 100);
+  if (TARGET) { g.fillText('ZIEL:', 20, 150); g.fillStyle = hex(TARGET.rgb); g.fillRect(120, 122, 120, 36); }
+  const mix = currentMixRGB(); g.fillStyle = '#e2e8f0'; g.fillText('IST:', 270, 150); if (mix) { g.fillStyle = hex(mix); g.fillRect(350, 122, 120, 36); }
+  g.fillStyle = queue.length ? '#facc15' : '#4ade80'; g.font = 'bold 28px monospace'; g.fillText(queue.length ? '● DOSIERT …' : '● BEREIT', 20, 220);
+  t.needsUpdate = true;
+}
+function drawMeter(txt, de) {
+  const t = window.meter.userData.tex, c = t.image, g = c.getContext('2d');
+  g.fillStyle = '#0b1220'; g.fillRect(0, 0, 256, 160); g.fillStyle = '#94a3b8'; g.font = 'bold 22px monospace'; g.fillText('ΔE 2000', 16, 34);
+  g.fillStyle = de == null ? '#475569' : de < 2 ? '#4ade80' : de < 5 ? '#facc15' : '#f87171'; g.font = 'bold 64px monospace'; g.fillText(de == null ? '--.-' : de.toFixed(1), 16, 110);
+  g.fillStyle = '#cbd5e1'; g.font = '18px monospace'; g.fillText(txt || '', 16, 145); t.needsUpdate = true;
+}
+
+// =====================================================================
+//  Spielzustand
+// =====================================================================
+const G = { phase: 'menu', order: 0, pts: 0, results: [], fine: false, measures: 2, paused: false };
+let TARGET = null;            // { units, rgb, lab, name, cust, obj }
+let history = [];             // { i, amt, poured }
+let queue = [];               // ausstehende Schüsse (Einträge aus history)
+const totalUnits = () => history.reduce((s, h) => s + h.amt, 0);
+function unitsOf(onlyPoured) { const u = new Array(PIGMENTS.length).fill(0); for (const h of history) if (!onlyPoured || h.poured) u[h.i] += h.amt; return u; }
+function currentMixRGB() { return mixRGB(unitsOf(true)); }
+const fmtU = v => (Math.round(v * 4) / 4).toLocaleString('de-DE');
+
+function makeTarget(n) {
+  // Rezept aus 2–4 Pigmenten, das sich mit ganzen Schüssen exakt nachmischen lässt
+  for (let tries = 0; tries < 200; tries++) {
+    const k = n < 3 ? 2 : n < 6 ? (Math.random() < 0.5 ? 2 : 3) : n < 8 ? 3 : (Math.random() < 0.5 ? 3 : 4);
+    const pool = [1, 2, 3, 4, 5];
+    const chosen = new Set();
+    if (n < 3 || Math.random() < 0.55) chosen.add(0);
+    if (n >= 5 && Math.random() < 0.35) chosen.add(6);
+    while (chosen.size < k) chosen.add(pool[Math.floor(Math.random() * pool.length)]);
+    const units = new Array(PIGMENTS.length).fill(0);
+    for (const i of chosen) units[i] = i === 0 ? 2 + Math.floor(Math.random() * 9) : i === 6 ? 1 : 1 + Math.floor(Math.random() * 5);
+    if (units.reduce((a, b) => a + b, 0) > 24) continue;
+    const rgb = mixRGB(units), lab = rgbToLab(rgb);
+    if (lab[0] < 22 || lab[0] > 93) continue;
+    if (G.results.some(r => deltaE2000(r.target.lab, lab) < 12)) continue;
+    return { units, rgb, lab, name: colorName(rgb), cust: CUSTOMERS[Math.floor(Math.random() * CUSTOMERS.length)], obj: OBJECTS[Math.floor(Math.random() * OBJECTS.length)] };
+  }
+  const units = [6, 2, 0, 0, 1, 0, 0]; const rgb = mixRGB(units);
+  return { units, rgb, lab: rgbToLab(rgb), name: colorName(rgb), cust: 'Frau Becker', obj: 'fürs Kinderzimmer' };
+}
+function startRun() {
+  G.order = 0; G.pts = 0; G.results = []; hideAll();
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  nextOrder();
+}
+function nextOrder() {
+  TARGET = makeTarget(G.order);
+  history = []; queue = []; G.measures = 2; G.phase = 'mix'; pourAnim = null;
+  lid.visible = false; bucket.position.set(0, 0.512, BZ); bucket.rotation.set(0, 0, 0);
+  buildFan(TARGET.units); drawNote(TARGET.cust, TARGET.obj, TARGET.name); drawMeter('bereit', null);
+  $('oCust').textContent = `${TARGET.cust} ${TARGET.obj}`;
+  $('oName').textContent = `„${TARGET.name}“`;
+  $('swTarget').style.background = hex(TARGET.rgb);
+  $('measure').innerHTML = 'Tipp: erst den Grundton treffen, dann mit Weiß/Schwarz die Helligkeit.';
+  paintState.base.set(1, 1, 1); paintState.target.set(1, 1, 1);
+  updateUI(); toast(`Kunde ${G.order + 1}/${ORDERS}`, `${TARGET.cust} möchte „${TARGET.name}“`);
+}
+function addShot(i) {
+  if (G.phase !== 'mix' || G.paused) return;
+  const amt = (G.fine || keys.ShiftLeft || keys.ShiftRight) ? 0.25 : 1;
+  if (totalUnits() + amt > MAX_UNITS + 1e-6) { toast('Eimer voll!', 'Leeren oder zurücknehmen'); return; }
+  const h = { i, amt, poured: false }; history.push(h); queue.push(h);
+  updateUI();
+}
+function undo() {
+  if (G.phase !== 'mix' || !history.length) return;
+  const h = history.pop(); const qi = queue.indexOf(h);
+  if (qi >= 0) { queue.splice(qi, 1); if (pourAnim && pourAnim.h === h) pourAnim = null; }
+  else refreshPaint(true);
+  updateUI(); if (AC) AC.playTone(330, 0.06, 'sine', 0.05);
+}
+function clearBucket() {
+  if (G.phase !== 'mix' || !history.length) return;
+  history = []; queue = []; pourAnim = null; refreshPaint(true); updateUI();
+  toast('Eimer geleert'); if (AC) AC.playTone(180, 0.2, 'triangle', 0.08);
+}
+function diagnose(mixLab, tLab) {
+  const dL = mixLab[0] - tLab[0], da = mixLab[1] - tLab[1], db = mixLab[2] - tLab[2];
+  const Cm = Math.hypot(mixLab[1], mixLab[2]), Ct = Math.hypot(tLab[1], tLab[2]);
+  const hints = [];
+  if (Math.abs(dL) > 1.5) hints.push([Math.abs(dL), dL > 0 ? 'zu hell' : 'zu dunkel']);
+  if (Math.abs(Cm - Ct) > 2) hints.push([Math.abs(Cm - Ct) * 0.8, Cm > Ct ? 'zu kräftig' : 'zu blass']);
+  if (Math.abs(da) > 2) hints.push([Math.abs(da) * 0.7, da > 0 ? 'zu rötlich' : 'zu grünlich']);
+  if (Math.abs(db) > 2) hints.push([Math.abs(db) * 0.7, db > 0 ? 'zu gelblich' : 'zu bläulich']);
+  hints.sort((p, q) => q[0] - p[0]);
+  return hints.slice(0, 2).map(h => h[1]);
+}
+function measure() {
+  if (G.phase !== 'mix') return;
+  if (queue.length) { toast('Moment…', 'Die Maschine dosiert noch'); return; }
+  if (!history.length) { toast('Eimer ist leer'); return; }
+  if (G.measures <= 0) { toast('Keine Messung mehr', 'Ab jetzt nach Augenmaß'); return; }
+  G.measures--;
+  const mix = currentMixRGB(), lab = rgbToLab(mix), de = deltaE2000(TARGET.lab, lab), hints = diagnose(lab, TARGET.lab);
+  $('measure').innerHTML = `📟 ΔE <b>${de.toFixed(1)}</b> · ${hints.length ? hints.join(', ') : 'fast perfekt!'}`;
+  drawMeter(hints[0] || 'sehr nah', de);
+  if (AC) { AC.playTone(1200, 0.05, 'square', 0.04); setTimeout(() => AC.playTone(1600, 0.08, 'square', 0.04), 90); }
+  updateUI();
+}
+function submit() {
+  if (G.phase !== 'mix') return;
+  if (queue.length) { toast('Moment…', 'Die Maschine dosiert noch'); return; }
+  if (!history.length) { toast('Der Eimer ist noch leer'); return; }
+  G.phase = 'shake'; G.shakeT = 0; lid.visible = true; updateUI();
+  if (AC) AC.playTone(220, 0.08, 'square', 0.08);
+}
+function showResult() {
+  const mix = currentMixRGB(), lab = rgbToLab(mix), de = deltaE2000(TARGET.lab, lab);
+  const pts = Math.max(0, Math.round(100 - 7 * de));
+  G.pts += pts; G.results.push({ target: TARGET, de, pts });
+  const verdict = de < 1 ? ['🤩 Perfekt!', 'Kein Mensch sieht einen Unterschied. Der Kunde will nur noch bei dir kaufen.'] :
+    de < 2 ? ['😃 Exzellent!', 'Nur Profis mit Messgerät merken einen Hauch Abweichung.'] :
+    de < 4 ? ['🙂 Gut gemischt', 'Nebeneinander sieht man den Unterschied, an der Wand passt es.'] :
+    de < 7 ? ['😐 Geht so', 'Der Kunde runzelt die Stirn, nimmt den Eimer aber mit.'] :
+    de < 14 ? ['😬 Reklamation', '„Das ist doch nicht meine Farbe!“'] : ['😡 Kunde weg', 'Das war eine ganz andere Farbe.'];
+  $('rTitle').textContent = verdict[0];
+  $('rT').style.background = hex(TARGET.rgb); $('rM').style.background = hex(mix);
+  $('rDe').innerHTML = `ΔE ${de.toFixed(2)} · <span style="color:#fde68a">+${pts}</span>`;
+  $('rText').textContent = verdict[1];
+  const rec = u => PIGMENTS.map((p, i) => u[i] ? `<div class="rrow"><span class="dot" style="background:${hex(p.rgb)}"></span><span>${p.name}</span><span>${fmtU(u[i])}</span></div>` : '').join('');
+  $('rRecT').innerHTML = rec(TARGET.units); $('rRecM').innerHTML = rec(unitsOf(false));
+  const last = G.order >= ORDERS - 1;
+  if (last) {
+    const best = Number(AC && AC.getScore('farbmischer')) || 0, nb = G.pts > best;
+    if (nb && AC) AC.saveScore('farbmischer', G.pts);
+    const avg = G.results.reduce((s, r) => s + r.de, 0) / G.results.length;
+    $('rText').innerHTML += `<br><br><b>Schicht beendet: ${G.pts} von ${ORDERS * 100} Punkten</b> · Ø ΔE ${avg.toFixed(1)}<br>${nb ? '🏆 Neuer Rekord!' : best ? 'Rekord: ' + best : ''}`;
+    if (AC) nb ? AC.powerup() : AC.coin();
+  } else if (AC) { de < 4 ? AC.coin() : AC.playTone(200, 0.25, 'sawtooth', 0.05); }
+  $('rNext').textContent = last ? 'Zum Menü' : 'Nächster Kunde';
+  G.phase = 'result'; updateUI();
+  $('result').classList.add('show');
+}
+$('rNext').onclick = () => { $('result').classList.remove('show'); if (G.order >= ORDERS - 1) { openMenu(); return; } G.order++; nextOrder(); };
+
+// =====================================================================
+//  Animation: Karussell dreht, Düse dosiert, Farbe wirbelt ein
+// =====================================================================
+let pourAnim = null;
+const paintState = { base: new THREE.Vector3(1, 1, 1), target: new THREE.Vector3(1, 1, 1), drop: new THREE.Vector3(1, 1, 1), t: 10, rip: 10 };
+let carouselAngle = 0, carouselTarget = 0;
+function refreshPaint(instant) {
+  const mix = currentMixRGB();
+  if (mix) paintState.target.set(mix[0], mix[1], mix[2]);
+  if (instant && mix) paintState.base.copy(paintState.target);
+  const u = totalUnits(), pu = unitsOf(true).reduce((a, b) => a + b, 0);
+  paint.visible = pu > 0;
+  // der Eimer enthält Grundfarbe; die Schüsse heben den Spiegel nur leicht an
+  const level = 0.125 + 0.055 * Math.min(1, pu / MAX_UNITS);
+  const r = 0.1 + (0.116 - 0.1) * (level - 0.012) / (0.194 - 0.012);
+  paint.position.y = level; paint.scale.set(r, r, 1);
+  if (mix) bucket.userData.stripe.material.color.copy(linCol(mix));
+  void u;
+}
+function stepPour(dt) {
+  if (!pourAnim && queue.length && G.phase === 'mix') {
+    const h = queue[0], a = canisters[h.i].a;
+    // kürzester Drehweg, damit der Kanister nach vorne (+z) kommt
+    let tgt = -a; let d = tgt - carouselAngle; d = Math.atan2(Math.sin(d), Math.cos(d)); carouselTarget = carouselAngle + d;
+    pourAnim = { h, t: 0, rot: Math.abs(d) > 0.01 };
+    canisters.forEach((c, k) => { c.glow.visible = k === h.i; });
+  }
+  if (!pourAnim) { stream.visible = false; return; }
+  pourAnim.t += dt;
+  const P = pourAnim;
+  const rotDone = Math.abs(carouselTarget - carouselAngle) < 0.01;
+  if (!rotDone) { const s = Math.sign(carouselTarget - carouselAngle) * Math.min(Math.abs(carouselTarget - carouselAngle), dt * 7); carouselAngle += s; P.t = 0; if (AC && Math.random() < dt * 20) AC.playTone(90, 0.03, 'square', 0.015); return; }
+  const pourDur = P.h.amt < 1 ? 0.22 : 0.42;
+  const col = PIGMENTS[P.h.i].rgb;
+  stream.material.color.copy(linCol(col));
+  const top = 0.745, surf = bucket.position.y + paint.position.y + (paint.visible ? 0 : 0.012);
+  const head = Math.min(1, P.t / 0.1), tail = Math.max(0, (P.t - pourDur) / 0.12);
+  const y0 = top - (top - surf) * tail, y1 = top - (top - surf) * head;
+  if (y0 - y1 > 0.002) { stream.visible = true; stream.scale.set(P.h.amt < 1 ? 0.6 : 1, y0 - y1, P.h.amt < 1 ? 0.6 : 1); stream.position.set(0, (y0 + y1) / 2, BZ); } else stream.visible = false;
+  if (!P.splash && head >= 1) { P.splash = true; paintState.rip = 0; if (AC) { AC.playTone(140 + Math.random() * 30, 0.12, 'sine', 0.08); } }
+  if (P.t > pourDur + 0.12) {
+    P.h.poured = true; queue.shift(); pourAnim = null; stream.visible = false;
+    paintState.drop.set(col[0], col[1], col[2]); paintState.t = 0;
+    refreshPaint(false); updateUI();
+    if (!queue.length) canisters.forEach(c => { c.glow.visible = false; });
+  }
+}
+
+// =====================================================================
+//  UI
+// =====================================================================
+(function buildPigButtons() {
+  $('pigs').innerHTML = PIGMENTS.map((p, i) => `<button class="pig" data-i="${i}"><span class="sw" style="background:${hex(p.rgb)}"></span><span class="nm">${p.name}</span><kbd>${i + 1}</kbd></button>`).join('');
+  for (const b of document.querySelectorAll('.pig')) b.addEventListener('click', () => addShot(+b.dataset.i));
+})();
+function updateUI() {
+  $('hOrder').textContent = G.phase === 'menu' ? '–' : `${Math.min(G.order + 1, ORDERS)}/${ORDERS}`;
+  $('hPts').textContent = G.pts;
+  const show = ['mix', 'shake'].includes(G.phase);
+  $('bottom').classList.toggle('show', show);
+  for (const id of ['order', 'recipe']) $(id).style.display = G.phase === 'menu' ? 'none' : '';
+  const mix = currentMixRGB();
+  $('swMix').style.background = mix ? hex(mix) : ''; $('empty').style.display = mix ? 'none' : 'flex';
+  const u = unitsOf(false);
+  $('rList').innerHTML = PIGMENTS.map((p, i) => u[i] ? `<div class="rrow"><span class="dot" style="background:${hex(p.rgb)}"></span><span>${p.name}</span><span>${fmtU(u[i])}</span></div>` : '').join('') || '<div style="color:#64748b">noch leer</div>';
+  $('fill').firstElementChild.style.width = (totalUnits() / MAX_UNITS * 100) + '%';
+  $('bFine').classList.toggle('on', G.fine);
+  $('bMeasure').textContent = `📟 Messen (${G.measures})`; $('bMeasure').disabled = G.measures <= 0 || G.phase !== 'mix';
+  for (const id of ['bUndo', 'bClear', 'bSubmit']) $(id).disabled = G.phase !== 'mix' || !history.length;
+  for (const b of document.querySelectorAll('.pig')) b.disabled = G.phase !== 'mix';
+  if (TARGET) drawScreen();
+}
+let toastTimer = 0;
+function toast(t, sub) { const el = $('toast'); el.innerHTML = t + (sub ? `<small>${sub}</small>` : ''); el.style.opacity = 1; clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.style.opacity = 0; }, 1900); }
+function hideAll() { for (const id of ['menu', 'help', 'result']) $(id).classList.remove('show'); }
+function openMenu() {
+  hideAll(); G.phase = 'menu';
+  const best = Number(AC && AC.getScore('farbmischer')) || 0;
+  $('bestLbl').textContent = best ? `🏆 Rekord: ${best} von ${ORDERS * 100} Punkten` : '';
+  $('menu').classList.add('show'); updateUI();
+}
+
+// =====================================================================
+//  Eingabe
+// =====================================================================
+const keys = {};
+window.addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (G.phase === 'mix' && /^Digit[1-7]$/.test(e.code) && !e.repeat) addShot(+e.code.slice(5) - 1);
+  if (G.phase === 'mix' && /^Numpad[1-7]$/.test(e.code) && !e.repeat) addShot(+e.code.slice(6) - 1);
+  if (e.code === 'Backspace') { e.preventDefault(); undo(); }
+  if (e.code === 'Enter') { if (G.phase === 'result') $('rNext').click(); else submit(); }
+  if (e.code === 'KeyQ') measure();
+  if (e.code === 'KeyF') { G.fine = !G.fine; updateUI(); }
+  if (e.code === 'KeyM') toggleMute();
+  if (e.code === 'KeyH') $('help').classList.add('show');
+});
+window.addEventListener('keyup', e => { keys[e.code] = false; });
+window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+$('bFine').onclick = () => { G.fine = !G.fine; updateUI(); };
+$('bUndo').onclick = undo; $('bClear').onclick = clearBucket; $('bMeasure').onclick = measure; $('bSubmit').onclick = submit;
+$('startBtn').onclick = startRun;
+$('howBtn').onclick = () => $('help').classList.add('show'); $('helpBtn').onclick = () => $('help').classList.add('show');
+$('helpClose').onclick = () => $('help').classList.remove('show');
+function toggleMute() { if (AC) { AC.toggleMute(); updateMute(); } }
+function updateMute() { $('muteBtn').textContent = AC && AC.isMuted() ? '🔇' : '🔊'; }
+$('muteBtn').onclick = toggleMute; window.addEventListener('arcade_mute_changed', updateMute); updateMute();
+// Klick auf einen Kanister in der 3D-Szene
+const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
+let mx = 0, my = 0;
+renderer.domElement.addEventListener('pointermove', e => { mx = e.clientX / window.innerWidth * 2 - 1; my = e.clientY / window.innerHeight * 2 - 1; });
+renderer.domElement.addEventListener('click', e => {
+  if (G.phase !== 'mix') return;
+  mouse.set(e.clientX / window.innerWidth * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+  ray.setFromCamera(mouse, camera);
+  const hits = ray.intersectObjects(canisters.map(c => c.g), true);
+  if (hits.length) { const g = canisters.findIndex(c => { let o = hits[0].object; while (o) { if (o === c.g) return true; o = o.parent; } return false; }); if (g >= 0) addShot(g); }
+});
+
+// =====================================================================
+//  Hauptschleife
+// =====================================================================
+const clock = new THREE.Clock();
+const camPos = new THREE.Vector3(0, 1.5, 1.7), camLook = new THREE.Vector3(0, 0.8, 0);
+function frame() {
+  requestAnimationFrame(frame);
+  const dt = Math.min(clock.getDelta(), 0.1), now = performance.now() * 0.001;
+  stepPour(dt);
+  carousel.rotation.y = carouselAngle;
+  // Farbe: Grundton gleitet zur neuen Mischung, Pigmentschliere verblasst
+  paintState.t += dt; paintState.rip += dt;
+  paintState.base.lerp(paintState.target, Math.min(1, dt * 1.6));
+  paintMat.uniforms.uBase.value.copy(paintState.base); paintMat.uniforms.uDrop.value.copy(paintState.drop);
+  paintMat.uniforms.uT.value = paintState.t; paintMat.uniforms.uRip.value = paintState.rip; paintMat.uniforms.uTime.value = now;
+  // Abgeben: Deckel drauf, kurz rütteln
+  if (G.phase === 'shake') {
+    G.shakeT += dt; const t = G.shakeT;
+    const ly = bucket.position.y + 0.2 + 0.011 + Math.max(0, 0.25 - t * 0.9);
+    lid.position.set(bucket.position.x, ly, bucket.position.z);
+    if (t > 0.3 && t < 1.5) { bucket.position.x = Math.sin(t * 70) * 0.006; bucket.rotation.z = Math.sin(t * 55) * 0.03; lid.position.x = bucket.position.x; lid.rotation.z = bucket.rotation.z; if (AC && Math.random() < dt * 25) AC.playTone(60 + Math.random() * 20, 0.04, 'square', 0.03); }
+    else { bucket.position.x = 0; bucket.rotation.z = 0; lid.rotation.z = 0; }
+    if (t > 0.3) paintState.base.copy(paintState.target);
+    if (t > 1.8) showResult();
+  }
+  machine.userData.lamp.material.color.setHex(queue.length ? ((now * 6 | 0) % 2 ? 0xfacc15 : 0x713f12) : 0x22c55e);
+  // Kamera mit leichter Mausparallaxe
+  const portrait = camera.aspect < 1;
+  const base = G.phase === 'menu' ? new THREE.Vector3(Math.sin(now * 0.2) * 0.9, 1.5, 2.0) : new THREE.Vector3(mx * 0.1, (portrait ? 1.95 : 1.55) - my * 0.05, portrait ? 2.45 : 1.55);
+  camPos.lerp(base, Math.min(1, dt * 3)); camLook.lerp(new THREE.Vector3(0, portrait ? 0.8 : 0.72, 0.12), Math.min(1, dt * 3));
+  camera.position.copy(camPos); camera.lookAt(camLook);
+  renderer.render(scene, camera);
+}
+function fit() { camera.aspect = window.innerWidth / window.innerHeight; camera.fov = camera.aspect < 1 ? 58 : 42; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); }
+window.addEventListener('resize', fit); fit();
+window.__farb = { G, get TARGET() { return TARGET; }, get history() { return history; }, get queue() { return queue; }, addShot, submit, measure, mixRGB, deltaE2000, rgbToLab, PIGMENTS, currentMixRGB };
+drawMeter('bereit', null);
+openMenu();
+frame();
+</script>
+</body>
+</html>

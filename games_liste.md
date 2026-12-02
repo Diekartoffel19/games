@@ -2,7 +2,7 @@
 
 Dieses Dokument enthält:
 1. **🚀 Engineering-Blueprint:** Schritt-für-Schritt-Anleitung & Code-Vorlage für die Konvertierung / Neuentwicklung von Spielen in **Three.js 3D** (kompatibel mit dem Repository-Stack).
-## 🧊 Bestehende 3D-Spiele (70 Spiele)
+## 🧊 Bestehende 3D-Spiele (71 Spiele)
 3. **⭐ Top 3D-Upgrade-Kandidaten (5 Spiele):** Die 2D-Spiele, bei denen ein 3D-Upgrade massiven spielerischen & visuellen Mehrwert liefert.
 4. **🚫 Entfernte 2D-Titel & Begründung:** Warum 55 Minigames (wie *Tetris*, *2048*, *Spire*, *Pixel Alchemy*) bewusst in 2D bleiben und nicht portiert werden sollten.
 
@@ -145,7 +145,7 @@ Alle 3D-Spiele in diesem Projekt laufen **ohne Build-Step**, direkt im Browser v
 
 ---
 
-## 🧊 Bestehende 3D-Spiele (70 Spiele)
+## 🧊 Bestehende 3D-Spiele (71 Spiele)
 
 Diese Spiele sind bereits vollumfänglich in **Three.js / WebGL** realisiert:
 
@@ -221,6 +221,7 @@ Diese Spiele sind bereits vollumfänglich in **Three.js / WebGL** realisiert:
 | 68 | 🥌 **Eisstock-Duell 3D** | [`games/eisstock.html`](games/eisstock.html) | `physics` | Three.js | Eisstockschießen am zugefrorenen Dorfweiher im Winterabend: eigene Kreis-Gleitphysik (Reibung je Eiszustand, Drall mit Querbeschleunigung zum Ende hin, elastische Stöße Stock↔Stock und Stock↔Daube, Banden als Kreis-Strecke-Kollision), Wertung nach Kehren (3 Punkte bester Stock, +2 je weiterer), Daube im Aus = ungültige Kehre; CPU-Gegner simuliert ~550 Würfe mit derselben Physik und wählt nach Schwierigkeit (leicht/mittel/Profi) mit Streuung; 2-Spieler-Hotseat; Lathe-modellierte Eisstöcke mit gebogenem Stiel und Chromring, Werfer mit Bein-IK und Wurfanimation, Zwiebelturm-Kirche, Dorf, Lichterkette, Glühweinstand mit Dampf, Zuschauer, Schneefall, Minikarte des Zielfelds; Siege in `eisstock_wins` |
 | 69 | 🌲 **Fällkerbe 3D** | [`games/faellkerbe.html`](games/faellkerbe.html) | `sim` | Three.js | Baumfällen mit echter Technik bei 8 Bäumen (Fichte, Buche, Kiefer, Douglasie): Fallkerb per Clipping-Ebene sichtbar in den Stamm gesägt (Kerbdach aus Holz, herausfallendes Kerbstück), Fällschnitt mit Bruchleiste, die als Scharnier führt – eine einseitig dickere Bruchleiste lenkt den Baum; Hangneigung und Böen als Seiten- und Kippmoment, Keile für Rückhänger, Fallen als Starrkörper-Rotation um die Bruchleiste (θ'' = 3g/2L·sin θ), Bruchleiste reißt bei 55°, Hänger in Nachbarbäumen, Kronen streifen; Hindernisse Hochsitz, Forstauto, Stromleitung, Bank und Wegweiser mit Schadensanimation; Draufsicht-Querschnitt mit Bruchleisten-Ampel, Motorsägen-Synth, Rückweiche; Rekord in `faellkerbe_best` |
 | 70 | 🧸 **Greifautomat 3D** | [`games/greifautomat.html`](games/greifautomat.html) | `skill` | Three.js + cannon.js | Kirmes-Kranautomat bei Nacht: 28 Plüschtiere (Teddy, Ente, Katze, Hase, Pinguin, Frosch, Goldstern) als Kugelverbund-Körper in cannon.js (Einheiten in Dezimetern für stabile Kleinteile), kinematischer Greifer mit Absenken bis zum Haufen, Griff über PointToPoint-Kupplung (das Tier pendelt), Haltequalität aus Mittigkeit, Tiefe, Tierart und zufälliger Greifkraft (POWER-GRIFF), Abrutschen beim Heben und Fahren; Seitenblick-Kamera für die Tiefe, Schacht mit Acrylwand, angeschubste Tiere zählen; Gewinnregal, Riesenrad, Buden, Lichterketten, Lauflicht-Schild; Rekord in `greifautomat_best` |
+| 71 | 🎨 **Farbmischer 3D** | [`games/farbmischer.html`](games/farbmischer.html) | `puzzle` | Three.js | Wunschfarben an der Tönmaschine im Baumarkt nachmischen: 7 Pigmente mit Reflexionsspektren (31 Stützstellen 400–700 nm), subtraktive Mischung nach Kubelka-Munk mit Farbstärke je Pigment (Gelb + Phthaloblau = Grün, Gelb + Ultramarin = Graugrün), Umrechnung über CIE-1931-Normspektralwerte (Wyman/Sloan/Shirley-Näherung) nach sRGB, Bewertung mit CIEDE2000 (an Sharma-Testdaten geprüft); 10 Kundenaufträge mit exakt nachmischbaren Rezepten, Farbnamen aus LCh, Viertelschuss-Feindosierung, Rückgängig, 2 Messungen pro Auftrag mit Hinweisen (zu hell/blass/gelblich …); Tönmaschine mit drehendem Kanister-Karussell, Dosierstrahl, Eimer aus Lathe-Profil mit Henkel, Farbspiegel-Shader mit Pigmentschliere und Wellen, Deckel & Rüttler, Farbfächer, Messgerät; Rekord in `farbmischer_best` |
 
 *(Zusätzliches 3D-Entwicklertool: [`git/index.html`](git/index.html) – GitHistory 3D Commit-Visualizer mit Shadern).*
 
