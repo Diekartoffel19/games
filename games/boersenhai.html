@@ -850,7 +850,7 @@ function openPosition(a, side, units, lev, slPct, tpPct, trail, viaOrder) {
   const p = { id: acct.nextId++, sym: a.sym, side, units, lev, entry: fill, sl, tp, trail: (trail && sl) ? Math.abs(fill - sl) : 0, t: now, fee: FEE, fin: 0 };
   acct.positions.push(p);
   SFX.order();
-  toast((side > 0 ? 'Long' : 'Short') + ' eröffnet: ' + fu(units) + ' × ' + a.sym + ' zu ' + fpc(a, fill) + (lev > 1 ? ' (Hebel ' + lev + ')' : ''), 'ok');
+  toast((side > 0 ? '▲ GEKAUFT (Long)' : '▼ VERKAUFT (Short)') + ': ' + fu(units) + ' × ' + a.sym + ' zu ' + fpc(a, fill) + (lev > 1 ? ' (Hebel ' + lev + ')' : ''), 'ok');
   return true;
 }
 
@@ -881,7 +881,7 @@ function closePosition(p, frac, reason, quiet) {
   protectNegative();
   if (!quiet) {
     if (net >= 0) SFX.win(); else SFX.loss();
-    toast(reason + ': ' + (p.side > 0 ? 'Long ' : 'Short ') + a.sym + ' geschlossen zu ' + fpc(a, exit) + ' → ' + sEur(net), net >= 0 ? 'ok' : 'err');
+    toast(reason + ': ' + (p.side > 0 ? '▼ VERKAUFT – Long ' : '▲ ZURÜCKGEKAUFT – Short ') + a.sym + ' geschlossen zu ' + fpc(a, exit) + ' → ' + sEur(net), net >= 0 ? 'ok' : 'err');
   }
 }
 
@@ -1442,23 +1442,32 @@ function drawChart() {
 
   // Trade-Marker
   const tMin = s.t[i0], tMax = s.t[i1] + s.tf;
+  const idxOf = t => Math.floor((t - s.t[0]) / s.tf);
+  // Kauf: grüner Pfeil ▲ unter dem Ausführungskurs, Verkauf: roter Pfeil ▼ darüber – jeweils mit Beschriftung
   const marker = (t, price, buy) => {
     if (t < tMin || t >= tMax) return;
-    const i = Math.floor((t - s.t[0]) / s.tf);
-    const x = X(i), y = Y(price);
-    c.fillStyle = buy ? '#22e39a' : '#ff5a66'; c.strokeStyle = '#0b0e14'; c.lineWidth = 1;
-    c.beginPath();
-    if (buy) { c.moveTo(x, y + 2); c.lineTo(x - 5, y + 10); c.lineTo(x + 5, y + 10); }
-    else { c.moveTo(x, y - 2); c.lineTo(x - 5, y - 10); c.lineTo(x + 5, y - 10); }
+    const x = X(idxOf(t)), y = Y(price), d = buy ? 1 : -1;
+    const col = buy ? '#22e39a' : '#ff5a66';
+    c.fillStyle = col; c.strokeStyle = '#0b0e14'; c.lineWidth = 1.5;
+    c.beginPath(); c.arc(x, y, 3, 0, Math.PI * 2); c.fill(); c.stroke();
+    c.beginPath(); c.moveTo(x, y + d * 5); c.lineTo(x - 8, y + d * 17); c.lineTo(x + 8, y + d * 17);
     c.closePath(); c.fill(); c.stroke();
+    const txt = buy ? 'KAUF' : 'VERKAUF';
+    c.font = '700 10px system-ui,sans-serif';
+    const w = c.measureText(txt).width + 8, ly = y + d * 27;
+    c.fillStyle = col; rr(c, x - w / 2, ly - 7, w, 14, 3); c.fill();
+    c.fillStyle = '#0b0e14'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(txt, x, ly + 0.5);
+  };
+  // Verbindungslinie Einstieg → Ausstieg (grün = Gewinn, rot = Verlust)
+  const link = (t0, p0, t1, p1, win) => {
+    if (t1 < tMin || t0 >= tMax) return;
+    c.strokeStyle = win ? '#22e39acc' : '#ff5a66cc'; c.lineWidth = 1.5; c.setLineDash([4, 3]);
+    c.beginPath(); c.moveTo(X(idxOf(t0)), Y(p0)); c.lineTo(X(idxOf(t1)), Y(p1)); c.stroke(); c.setLineDash([]);
   };
   if (acct) {
-    let cnt = 0;
-    for (const h of acct.history) {
-      if (cnt++ > 150) break;
-      if (h.sym !== a.sym || h.kind !== 'cfd') continue;
-      marker(h.t0, h.entry, h.side > 0); marker(h.t1, h.exit, h.side < 0);
-    }
+    const hs = acct.history.slice(0, 150).filter(h => h.sym === a.sym && h.kind === 'cfd');
+    for (const h of hs) link(h.t0, h.entry, h.t1, h.exit, h.net >= 0);
+    for (const h of hs) { marker(h.t0, h.entry, h.side > 0); marker(h.t1, h.exit, h.side < 0); }
     for (const p of acct.positions) if (p.sym === a.sym) marker(p.t, p.entry, p.side > 0);
   }
   c.restore();
