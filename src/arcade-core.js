@@ -308,7 +308,8 @@ const ArcadeCore = (() => {
     'greifautomat': 'greifautomat_best',
     'farbmischer': 'farbmischer_best',
     'formzwerge': 'formzwerge_best',
-    'atomkraftwerk': 'atomkraftwerk_best'
+    'atomkraftwerk': 'atomkraftwerk_best',
+    'knochenbrecher': 'knochenbrecher_best'
   };
 
   function getScore(gameKey) {
