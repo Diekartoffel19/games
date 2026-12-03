@@ -2,7 +2,7 @@
 
 Dieses Dokument enthält:
 1. **🚀 Engineering-Blueprint:** Schritt-für-Schritt-Anleitung & Code-Vorlage für die Konvertierung / Neuentwicklung von Spielen in **Three.js 3D** (kompatibel mit dem Repository-Stack).
-## 🧊 Bestehende 3D-Spiele (72 Spiele)
+## 🧊 Bestehende 3D-Spiele (73 Spiele)
 3. **⭐ Top 3D-Upgrade-Kandidaten (5 Spiele):** Die 2D-Spiele, bei denen ein 3D-Upgrade massiven spielerischen & visuellen Mehrwert liefert.
 4. **🚫 Entfernte 2D-Titel & Begründung:** Warum 55 Minigames (wie *Tetris*, *2048*, *Spire*, *Pixel Alchemy*) bewusst in 2D bleiben und nicht portiert werden sollten.
 
@@ -145,7 +145,7 @@ Alle 3D-Spiele in diesem Projekt laufen **ohne Build-Step**, direkt im Browser v
 
 ---
 
-## 🧊 Bestehende 3D-Spiele (72 Spiele)
+## 🧊 Bestehende 3D-Spiele (73 Spiele)
 
 Diese Spiele sind bereits vollumfänglich in **Three.js / WebGL** realisiert:
 
@@ -223,6 +223,7 @@ Diese Spiele sind bereits vollumfänglich in **Three.js / WebGL** realisiert:
 | 70 | 🧸 **Greifautomat 3D** | [`games/greifautomat.html`](games/greifautomat.html) | `skill` | Three.js + cannon.js | Kirmes-Kranautomat bei Nacht: 28 Plüschtiere (Teddy, Ente, Katze, Hase, Pinguin, Frosch, Goldstern) als Kugelverbund-Körper in cannon.js (Einheiten in Dezimetern für stabile Kleinteile), kinematischer Greifer mit Absenken bis zum Haufen, Griff über PointToPoint-Kupplung (das Tier pendelt), Haltequalität aus Mittigkeit, Tiefe, Tierart und zufälliger Greifkraft (POWER-GRIFF), Abrutschen beim Heben und Fahren; Seitenblick-Kamera für die Tiefe, Schacht mit Acrylwand, angeschubste Tiere zählen; Gewinnregal, Riesenrad, Buden, Lichterketten, Lauflicht-Schild; Rekord in `greifautomat_best` |
 | 71 | 🎨 **Farbmischer 3D** | [`games/farbmischer.html`](games/farbmischer.html) | `puzzle` | Three.js | Wunschfarben an der Tönmaschine im Baumarkt nachmischen: 7 Pigmente mit Reflexionsspektren (31 Stützstellen 400–700 nm), subtraktive Mischung nach Kubelka-Munk mit Farbstärke je Pigment (Gelb + Phthaloblau = Grün, Gelb + Ultramarin = Graugrün), Umrechnung über CIE-1931-Normspektralwerte (Wyman/Sloan/Shirley-Näherung) nach sRGB, Bewertung mit CIEDE2000 (an Sharma-Testdaten geprüft); 10 Kundenaufträge mit exakt nachmischbaren Rezepten, Farbnamen aus LCh, Viertelschuss-Feindosierung, Rückgängig, 2 Messungen pro Auftrag mit Hinweisen (zu hell/blass/gelblich …); Tönmaschine mit drehendem Kanister-Karussell, Dosierstrahl, Eimer aus Lathe-Profil mit Henkel, Farbspiegel-Shader mit Pigmentschliere und Wellen, Deckel & Rüttler, Farbfächer, Messgerät; Rekord in `farbmischer_best` |
 | 72 | 🧙 **Formzwerge 3D** | [`games/formzwerge.html`](games/formzwerge.html) | `puzzle` | Three.js | Form-Tausch-Puzzle im Vorgarten: drei Gartenzwerge mit 2D-Symbol (●/■/▲) auf der Zipfelmütze halten je eine 3D-Form aus zwei Teilen hoch (Kugel, Würfel, Pyramide, Zylinder, Kegel, Prisma); jeder will die Form aus den beiden anderen Symbolen. Gärtner in 3rd-Person läuft herum, nimmt, tauscht und setzt Formteile ein; Zwerge kommentieren per Sprechblase und Quietschstimme, schmollen mit Augenbrauen und tanzen bei Erfolg (Konfetti); Dackel Waldi klaut ab Runde 2 getragene Teile, flieht und lässt sie fallen; Countdown mit Bonuszeit pro Runde, Touch-Stick; Rekord in `formzwerge_best` |
+| 73 | ✈️ **Flugsimulator 3D** | [`games/flugsim.html`](games/flugsim.html) | `sim` | Three.js | 3 Blender-Flugzeuge (Hochdecker, Kunstflugzeug, Business-Jet) mit beweglichen Rudern/Klappen/Fahrwerk, eigene 6-DOF-Flugphysik per Streifentheorie (Strömungsabriss, Propellerstrahl, Bodeneffekt, Feder-Dämpfer-Fahrwerk, ISA, Wind & Böen), Sechser-Cockpit mit ILS/HSI, PAPI, Autopilot, 32-km-Insel mit 3 Flugplätzen, Landebewertung |
 
 *(Zusätzliches 3D-Entwicklertool: [`git/index.html`](git/index.html) – GitHistory 3D Commit-Visualizer mit Shadern).*
 
