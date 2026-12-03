@@ -69,6 +69,16 @@ const TYPES = {
     engine: { type: 'jet', T: 22000, tsfc: 1.95e-5 },
     flapNotches: [0, 15, 35], flapTau: 0.42, flapCd: 0.07, ailMax: 18, ailTau: 0.4, trimMax: 9, steerMax: 20, retract: true,
     spd: { vs0: 78, vs1: 92, vfe: 180, vno: 270, vne: 330, vr: 105, vapp: 115, max: 380 }
+  },
+  kondor: {
+    name: 'Kondor A-180', desc: 'Verkehrsflugzeug · 2 × 120 kN · 180 Sitze', massEmpty: 47000, fuelMax: 12000, I: [3.0e6, 4.2e6, 1.3e6],
+    wing: { b: 34, y: -1.0, chord: [[0, 6.3], [6, 3.9], [17, 1.5]], zq: [[0, -2.73], [6, -0.27], [17, 4.74]], dih: 6, inc: 2.5, wash: 3, a0: -3.5, stall: 17.5, cd0: 0.0075, cm0: -0.04, flap: [2.0, 12], ail: [12.5, 16.2] },
+    stab: { S: 31, b: 12.4, y: 1.1, z: 16.6, inc: -0.5, a: 4.0, tau: 0.55, max: 22, wash: 0, dw: 0.8 },
+    fin: { S: 22, y: 4.5, z: 16.2, a: 2.6, tau: 0.5, max: 25, wash: 0 },
+    body: { cda: 3.8, sideS: 110, sideZ: 1.5, gearCda: 1.8 },
+    engine: { type: 'jet', T: 240000, tsfc: 1.0e-5, lapse: [1.0, 0.4] }, // Mantelstrom: Schub fällt mit der Fahrt stärker ab
+    flapNotches: [0, 15, 25, 40], toFlap: 1, flapTau: 0.5, flapCd: 0.08, ailMax: 20, ailTau: 0.4, trimMax: 10, steerMax: 30, retract: true, toMax: 2000,
+    spd: { vs0: 110, vs1: 150, vfe: 215, vno: 300, vne: 350, vr: 145, vapp: 140, max: 400 }
   }
 };
 
@@ -187,7 +197,7 @@ class Sim {
       const tgt = this.fuel > 0 ? 0.25 + 0.75 * thr : 0.05;
       this.n1 += (tgt - this.n1) * clamp(dt / (1.0 + 2.6 * (1 - this.n1)), 0, 1);
       const xf = clamp((this.n1 - 0.25) / 0.75, 0, 1);
-      thrust = e.T * (0.05 + 0.95 * Math.pow(xf, 1.6)) * Math.pow(atm.rho / 1.225, 0.75) * (1 - 0.32 * mach + 0.15 * mach * mach);
+      thrust = e.T * (0.05 + 0.95 * Math.pow(xf, 1.6)) * Math.pow(atm.rho / 1.225, 0.75) * (1 - (e.lapse ? e.lapse[0] : 0.32) * mach + (e.lapse ? e.lapse[1] : 0.15) * mach * mach);
       if (this.fuel <= 0) thrust = 0;
       for (const p of this.meta.engines) { F[2] -= thrust / 2; M[0] -= p[1] * thrust / 2; M[1] += p[0] * thrust / 2; }
       burn = thrust * e.tsfc + 0.02;
@@ -294,12 +304,13 @@ if (typeof require !== 'undefined' && typeof module !== 'undefined' && require.m
     assert(!s.crashed, type + ' ground: ' + s.crashed); assert(len(s.vel) < 0.3, type + ' rolls away ' + len(s.vel));
     const restPitch = s.out.pitch / D2R;
     // 2) Start: Vollgas, bei Vr ziehen
-    s.reset({}); let dist = null;
+    const cfT = TYPES[type], toFlap = cfT.flapNotches[cfT.toFlap || 0] / (cfT.flapNotches[cfT.flapNotches.length - 1] || 1);
+    s.reset({ flap: toFlap }); let dist = null;
     run(s, 70, sm => { if (dist == null && !sm.onGround && sm.time > 2) dist = Math.hypot(sm.pos[0], sm.pos[2]);
       const he = Math.atan2(Math.sin(-sm.out.hdg * D2R), Math.cos(sm.out.hdg * D2R));
-      return { ...base, throttle: 1, autoRudder: false, yaw: clamp(he * 6 + sm.om[1] * 2, -1, 1), roll: clamp(-sm.out.bank * 3, -1, 1), gear: sm.out.agl < 50,
+      return { ...base, throttle: 1, flaps: toFlap, autoRudder: false, yaw: clamp(he * 6 + sm.om[1] * 2, -1, 1), roll: clamp(-sm.out.bank * 3, -1, 1), gear: sm.out.agl < 50,
         pitch: sm.out.ias > sp.vr ? clamp((8 * D2R - sm.out.pitch) * 4 - sm.om[0], -1, 1) : (type === 'wirbel' ? -0.2 : 0) }; });
-    assert(!s.crashed, type + ' takeoff: ' + s.crashed); assert(dist != null && dist < 1100, type + ' takeoff roll ' + dist);
+    assert(!s.crashed, type + ' takeoff: ' + s.crashed); assert(dist != null && dist < (cfT.toMax || 1100), type + ' takeoff roll ' + dist);
     assert(s.out.agl > 300, type + ' climb ' + s.out.agl);
     const climb = s.out.vs;
     // 3) Reiseflug mit Autopilot: Höhe halten, Höchstgeschwindigkeit plausibel

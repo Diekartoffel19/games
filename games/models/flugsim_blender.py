@@ -478,6 +478,81 @@ def build_zephyr():
     return A
 
 
+# ---------- Flugzeug 4: zweistrahliges Verkehrsflugzeug (Pfeilflügel, Triebwerke unter der Fläche) ----------
+def build_kondor():
+    A = Aircraft('kondor', (70, 0, 0))
+    body = A.part('body')
+    keys = [(17.6, -0.45, 0.1, 0.1, 2), (17.2, -0.4, 0.9, 0.85, 2), (16.3, -0.25, 2.1, 1.95, 2), (15.0, -0.08, 3.2, 3.1, 2), (13.2, 0, 3.9, 3.9, 2),
+            (12, 0, 3.95, 3.95, 2), (-8, 0, 3.95, 3.95, 2), (-13, 0.25, 3.4, 3.45, 2), (-17, 0.75, 1.9, 2.2, 2), (-19.6, 1.05, 0.5, 0.8, 2), (-20, 1.1, 0.1, 0.2, 2)]
+    wy = [-12.6 + 0.8 * (k + f) for k in range(30) for f in (0.3, 0.7)]
+
+    def mf(y, a):
+        if 14.5 < y < 15.7 and 8 < a < 64:
+            return 'glass'
+        if -12.6 < y < 11.4 and 68 < a < 80 and 0.3 < ((y + 12.6) / 0.8) % 1 < 0.7:
+            return 'glass'
+        if y > 17.2:
+            return 'dark'
+        if 90 < a < 101 and y < 16.3:
+            return 'blue'
+        if a > 135:
+            return 'grey'
+        return 'white'
+    loft(body, sections(keys, 0.7, [14.5, 15.7, 16.3, 17.2] + wy), mf, 'dark', 'white')
+    dih = tan(radians(5))
+
+    def W(x):
+        c = 6.3 - 2.4 * x / 6 if x <= 6 else 3.9 - 2.4 * (x - 6) / 11
+        return st((x, 4.3 - 0.51 * x, -1.1 + dih * x), c, 0.13 - 0.03 * x / 17, 0.015)
+    for sg, side in ((1, 'r'), (-1, 'l')):
+        wing_run(A, body, W, [(0, 2.0, 'full', None), (2.0, 6, 'ctl', 'flap_' + side), (6, 12, 'ctl', 'flap2_' + side), (12, 12.5, 'full', None),
+                              (12.5, 16.2, 'ctl', 'aileron_' + side), (16.2, 17, 'full', None)], sg, ch=0.75)
+        T = W(17)
+        wl = st((17.35, T['le'].y - 1.3, T['le'].z + 2.3), 0.7, 0.08, 0, (-1, 0, 0.15))
+        wing_piece(body, T if sg > 0 else mir(T), wl if sg > 0 else mir(wl), 0, 1, 'blue', capA=False)
+        sphere(body, (17.05 * sg, T['le'].y, T['le'].z), 0.07, 'lgreen' if sg > 0 else 'lred', 8, 5)
+        # Triebwerk: Gondel, Fan-Spinner, Kerndüse, Pylon
+        ec = (5.75 * sg, 5.3, -2.45)
+        revolve(body, ec, (0, -1, 0), [(0, .95), (0.08, 1.08), (0.6, 1.16), (2.0, 1.12), (3.0, .95), (3.3, .9), (3.3, .6), (4.1, .45), (4.7, .0)],
+                lambda j: 'metal' if j in (0, 5, 6, 7) else ('blue' if j == 1 else 'white'), 24, 'dark')
+        revolve(body, (ec[0], 5.15, ec[2]), (0, 1, 0), [(0, .38), (0.25, .22), (0.42, 0)], 'grey', 12)
+        P0, P1 = st((5.75, 4.6, -1.5), 3.0, 0.07, 0, (1, 0, 0)), st((5.75, 2.6, -0.72), 2.4, 0.07, 0, (1, 0, 0))
+        wing_piece(body, P0 if sg > 0 else mir(P0), P1 if sg > 0 else mir(P1), 0, 1, 'white')
+        g = A.part('gear_' + side, (3.8 * sg, -2.8, -1.2), (0, sg, 0), retract=1.5)
+        tube(g, (3.8 * sg, -2.8, -1.2), (3.8 * sg, -2.8, -3.65), 0.13, 0.11, 'metal', 10)
+        wheel(g, (3.45 * sg, -2.8, -3.65), 0.55, 0.4)
+        wheel(g, (4.15 * sg, -2.8, -3.65), 0.55, 0.4)
+    gn = A.part('gear_nose', (0, 13.5, -1.8), (1, 0, 0), retract=1.6)
+    tube(gn, (0, 13.5, -1.8), (0, 13.5, -3.82), 0.1, 0.08, 'metal', 10)
+    wheel(gn, (-0.22, 13.5, -3.82), 0.38, 0.22)
+    wheel(gn, (0.22, 13.5, -3.82), 0.38, 0.22)
+
+    def F(z):
+        f = (z - 1.7) / 5.9
+        return st((0, -12.6 - 4.7 * f, z), 5.8 - 3.9 * f, 0.1, 0, (1, 0, 0))
+    wing_piece(body, F(1.7), F(7.6), 0, 0.68, 'blue')
+    pv, ax = hinge(F(1.7), F(7.6), 0.68)
+    wing_piece(A.part('rudder', pv, tuple(ax)), F(1.7), F(7.6), 0.68, 1, 'blue')
+    dh = tan(radians(6))
+
+    def H(x):
+        f = x / 6.2
+        return st((x, -14.8 - 0.62 * x, 0.8 + dh * x), 4.2 - 2.8 * f, 0.09)
+    for sg, side in ((1, 'r'), (-1, 'l')):
+        wing_run(A, body, H, [(0, 0.9, 'full', None), (0.9, 6.2, 'ctl', 'elevator_' + side)], sg, ch=0.68)
+        tip_cap(body, H(6.2) if sg > 0 else mir(H(6.2)), 0.12 * sg, 'white')
+    sphere(body, (0, -20.05, 1.1), 0.08, 'lwhite', 8, 5)
+    sphere(body, (0, 2.0, 2.0), 0.1, 'lred', 8, 5)
+    sphere(body, (0, 0.0, -2.0), 0.1, 'lred', 8, 5)
+    sphere(body, (0, 13.5, -2.6), 0.09, 'lwhite', 8, 5)
+    tube(body, (0, 9, 1.95), (0, 8.6, 2.45), 0.03, 0.02, 'white', 6)
+    A.meta = dict(gear=[dict(p=(0, 13.5, -4.2), steer=1, brake=0), dict(p=(-3.8, -2.8, -4.2), steer=0, brake=1), dict(p=(3.8, -2.8, -4.2), steer=0, brake=1)],
+                  hull=[(0, 17.6, -0.45), (0, -19.8, 0.9), (0, -15, -1.1), (-17.2, -4.5, 0.5), (17.2, -4.5, 0.5), (0, -17.5, 7.7), (0, 0, -2.0),
+                        (-5.75, 3.5, -3.6), (5.75, 3.5, -3.6)],
+                  eye=(-0.5, 15.25, 0.8), engines=[(-5.75, 1.2, -2.45), (5.75, 1.2, -2.45)])
+    return A
+
+
 # ---------- Szene + Export ----------
 def to_scene(A, coll):
     for p in A.parts:
@@ -554,7 +629,7 @@ def main():
         sc.collection.children.unlink(c)
         bpy.data.collections.remove(c)
     data = {}
-    for build in (build_lerche, build_wirbel, build_zephyr):
+    for build in (build_lerche, build_wirbel, build_zephyr, build_kondor):
         A = build()
         coll = bpy.data.collections.new('fs_' + A.key)
         sc.collection.children.link(coll)
@@ -570,7 +645,7 @@ def main():
     mats = {k: dict(c=v[0], m=v[1], r=v[2], o=v[3], e=v[4]) for k, v in MATS.items()}
     path = os.path.join(OUT_DIR, 'flugsim_models.js')
     with open(path, 'w', encoding='utf-8') as fh:
-        fh.write('// Generated from games/models/flugsim.blend by games/models/flugsim_blender.py (Blender, bmesh): Lerche S-160, Wirbel X-300, Zephyr J-525.\n')
+        fh.write('// Generated from games/models/flugsim.blend by games/models/flugsim_blender.py (Blender, bmesh): Lerche S-160, Wirbel X-300, Zephyr J-525, Kondor A-180.\n')
         fh.write('// v: xyz (Y-up, metres, nose = -Z, origin = part pivot), nr: normals, f: triangle indices, p: pivot (origin = centre of gravity), a: hinge axis.\n')
         fh.write('window.FLUGSIM_MODELS = ' + json.dumps(dict(materials=mats, aircraft=data), separators=(',', ':')) + ';\n')
     print('wrote', path, os.path.getsize(path), 'bytes')
