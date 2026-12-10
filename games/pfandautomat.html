@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Pfandautomat: Leergut-Stress</title>
+<meta name="description" content="Sortiere Leergut im Akkord: Mehrweg in den Kasten, Einweg in den Automaten, alles ohne Pfand in die Tonne. Drei Fehler und der Bon ist gedruckt.">
+<meta name="keywords" content="Pfandautomat, Leergut, Pfand, Sortieren, Reaktionsspiel, Browser Spiel, 2D">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#14202b">
+<link rel="canonical" href="https://rwpxe.com/games/pfandautomat.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Pfandautomat: Leergut-Stress">
+<meta property="og:description" content="Mehrweg, Einweg oder Tonne? Sortiere Leergut gegen die Uhr.">
+<meta property="og:locale" content="de_DE">
+<script defer src="https://umami.rwpxe.com/script.js" data-website-id="cb5d0067-4455-44c8-a10b-fe5432756eea"></script>
+<link rel="icon" type="image/x-icon" href="../src/favicon.ico">
+<script src="../src/arcade-core.js"></script>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #14202b; color: #eef4f8;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; user-select: none; -webkit-user-select: none; }
+  #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  .pill { position: fixed; top: calc(12px + env(safe-area-inset-top)); z-index: 50; min-height: 44px; min-width: 44px; padding: 0 16px;
+    display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; background: rgba(0,0,0,.55);
+    border: 1px solid rgba(255,255,255,.25); color: inherit; font-weight: 700; font-size: .9rem; font-family: inherit; text-decoration: none; cursor: pointer; }
+  #back { left: calc(12px + env(safe-area-inset-left)); }
+  #mute { right: calc(12px + env(safe-area-inset-right)); }
+  #bins { position: fixed; left: 0; right: 0; bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 30; display: flex; gap: 8px; justify-content: center; padding: 0 10px; }
+  #bins button { flex: 1; max-width: 190px; min-height: 64px; border-radius: 14px; border: 2px solid rgba(255,255,255,.25); color: #fff;
+    font-weight: 800; font-size: .95rem; font-family: inherit; cursor: pointer; line-height: 1.25; }
+  #bM { background: #8a5a22; } #bX { background: #4a5560; } #bE { background: #1f7a4d; }
+  #bins button:active { transform: scale(.96); }
+  #ov { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.65); padding: 20px; }
+  #ov[hidden] { display: none; }
+  #ov > div { max-width: 440px; text-align: center; background: #1b2a38; border: 1px solid rgba(255,255,255,.2); border-radius: 18px; padding: 24px; }
+  #ov h1 { margin: 0 0 10px; font-size: 1.6rem; }
+  #ov p { line-height: 1.55; margin: 0 0 16px; }
+  #go { min-height: 48px; padding: 0 28px; border: 0; border-radius: 999px; background: #ffd23f; color: #111; font-weight: 800; font-size: 1rem; font-family: inherit; cursor: pointer; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<a id="back" class="pill" href="../index.html">← Hub</a>
+<button id="mute" class="pill" aria-label="Ton an/aus"></button>
+<div id="bins">
+  <button id="bM">← Mehrweg<br><small>Kasten</small></button>
+  <button id="bX">↓ Kein Pfand<br><small>Tonne</small></button>
+  <button id="bE">Einweg →<br><small>Automat</small></button>
+</div>
+<div id="ov"><div>
+  <h1 id="oh">Pfandautomat</h1>
+  <p id="op">Samstagmittag, die Schlange reicht bis zur Kühltheke.<br>
+    <b>← Mehrweg</b>: Bier- und Perlenflaschen, Joghurtgläser<br>
+    <b>Einweg →</b>: alles mit Pfandlogo ↺<br>
+    <b>↓ Kein Pfand</b>: Wein, Saftkarton, alles ohne Logo<br>
+    Pfeiltasten oder Knöpfe. Drei Fehler und Schluss.</p>
+  <button id="go">Los</button>
+</div></div>
+<script>
+const AC = window.ArcadeCore || null;
+const $ = id => document.getElementById(id);
+const cv = $('c'), ctx = cv.getContext('2d');
+let W, H;
+function resize() { const d = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = W * d; cv.height = H * d; ctx.setTransform(d, 0, 0, d, 0, 0); }
+addEventListener('resize', resize); resize();
+
+const mu = () => $('mute').textContent = AC && AC.isMuted() ? '🔇' : '🔊';
+$('mute').onclick = () => { if (AC) AC.toggleMute(); mu(); }; mu();
+function show(h, p, b) { $('oh').textContent = h; $('op').innerHTML = p; $('go').textContent = b; $('ov').hidden = false; $('go').focus(); }
+
+// --- Leergut zeichnen (Ursprung = Mitte, ca. 80 Einheiten hoch) ---
+function box(g, x, y, w, h, r) { g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); }
+function logo(g, y) { g.fillStyle = '#fff'; box(g, -8, y, 16, 13, 2); g.fillStyle = '#123'; g.font = 'bold 11px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('↺', 0, y + 7); }
+function bottle(g, col, w, h, neck, lg, pearls) {
+  const top = -h / 2, sh = top + h * neck;
+  g.fillStyle = col; box(g, -w / 2, sh, w, h / 2 - sh, 5);
+  g.beginPath(); g.moveTo(-w / 2, sh + 5); g.lineTo(-w * .18, top + 6); g.lineTo(w * .18, top + 6); g.lineTo(w / 2, sh + 5); g.fill();
+  g.fillStyle = '#ddd'; g.fillRect(-w * .22, top, w * .44, 7);
+  g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(-w / 2 + 3, sh + 6, 3, h / 2 - sh - 12);
+  if (pearls) { g.fillStyle = 'rgba(255,255,255,.8)'; for (let i = -2; i <= 2; i++) { g.beginPath(); g.arc(i * 4.5, sh + 8, 1.6, 0, 7); g.fill(); } }
+  else if (lg) logo(g, h / 2 - 26);
+  else { g.fillStyle = 'rgba(255,255,255,.8)'; g.fillRect(-w / 2 + 2, h / 2 - 30, w - 4, 16); }
+}
+function can(g, col, lg) {
+  g.fillStyle = col; box(g, -14, -24, 28, 48, 4);
+  g.fillStyle = '#cfd4d8'; g.fillRect(-13, -26, 26, 5); g.fillRect(-13, 21, 26, 4);
+  if (lg) logo(g, 2); else { g.fillStyle = 'rgba(255,255,255,.7)'; g.fillRect(-14, -8, 28, 6); }
+}
+function jar(g) { g.fillStyle = '#f4efe2'; box(g, -18, -16, 36, 40, 6); g.fillStyle = '#c0392b'; box(g, -19, -25, 38, 10, 3); g.fillStyle = '#6aa84f'; g.fillRect(-18, -2, 36, 12); }
+function carton(g) {
+  g.fillStyle = '#f08a24'; g.fillRect(-16, -22, 32, 56);
+  g.beginPath(); g.moveTo(-16, -22); g.lineTo(0, -36); g.lineTo(16, -22); g.fill();
+  g.fillStyle = '#fff3'; g.fillRect(-16, -22, 32, 4); g.fillStyle = '#fff'; g.beginPath(); g.arc(0, 8, 9, 0, 7); g.fill();
+}
+
+// k: M = Mehrweg, E = Einweg, X = kein Pfand; c = Pfand in Cent
+const ITEMS = [
+  { n: 'Bierflasche', k: 'M', c: 8, d: g => bottle(g, '#7a4a1c', 22, 70, .45) },
+  { n: 'Perlenflasche', k: 'M', c: 15, d: g => bottle(g, '#bfe6ee', 26, 74, .4, false, true) },
+  { n: 'Joghurtglas', k: 'M', c: 15, d: jar },
+  { n: 'PET-Flasche mit Logo', k: 'E', c: 25, d: g => bottle(g, '#7fc4ff', 28, 80, .3, true) },
+  { n: 'Dose mit Logo', k: 'E', c: 25, d: g => can(g, '#d8343a', true) },
+  { n: 'Weinflasche', k: 'X', c: 0, d: g => bottle(g, '#2c5a34', 24, 84, .5) },
+  { n: 'Saftkarton', k: 'X', c: 0, d: carton },
+  { n: 'Urlaubsdose ohne Logo', k: 'X', c: 0, d: g => can(g, '#2f9e57', false) },
+  { n: 'PET-Flasche ohne Logo', k: 'X', c: 0, d: g => bottle(g, '#ffd27f', 28, 80, .3) }
+];
+const WHERE = { M: 'Mehrweg, gehört in den Kasten.', E: 'Einweg, gehört in den Automaten.', X: 'Kein Pfand, gehört in die Tonne.' };
+const euro = c => (c / 100).toFixed(2).replace('.', ',') + ' €';
+
+let st = 'menu', score = 0, lives = 3, combo = 0, n = 0, cur = null, tLeft = 0, tMax = 1, fly = [], msg = '';
+let best = (AC && Number(AC.getScore('pfandautomat'))) || 0;
+
+function next() {
+  const pool = n < 8 ? ITEMS.slice(0, 7) : ITEMS; // Logo-Fallen erst später
+  cur = pool[Math.random() * pool.length | 0];
+  tMax = tLeft = Math.max(.7, 2.6 - n * .035); n++;
+}
+function start() { score = 0; lives = 3; combo = 0; n = 0; fly = []; msg = ''; st = 'play'; $('ov').hidden = true; next(); }
+function end() {
+  st = 'over'; if (AC) AC.gameOver();
+  if (score > best) { best = score; if (AC) AC.saveScore('pfandautomat', best); }
+  show('Feierabend!', `Pfandbon: <b>${euro(score)}</b><br>Rekord: ${euro(best)}<br><small>Letzter Fehler: ${msg}</small>`, 'Nochmal');
+}
+function miss(k) {
+  lives--; combo = 0; msg = cur.n + ': ' + WHERE[cur.k]; if (AC) AC.hit();
+  fly.push({ it: cur, k, t: 0, ok: false });
+  if (lives <= 0) end(); else next();
+}
+function sort(k) {
+  if (st !== 'play') return;
+  if (k !== cur.k) return miss(k);
+  combo++; score += cur.c * (1 + Math.floor(combo / 10));
+  if (AC) cur.c ? AC.coin() : AC.pop();
+  fly.push({ it: cur, k, t: 0, ok: true }); next();
+}
+$('bM').onclick = () => sort('M'); $('bE').onclick = () => sort('E'); $('bX').onclick = () => sort('X'); $('go').onclick = start;
+addEventListener('keydown', e => {
+  const k = { ArrowLeft: 'M', a: 'M', ArrowRight: 'E', d: 'E', ArrowDown: 'X', s: 'X' }[e.key];
+  if (k && st === 'play') { e.preventDefault(); sort(k); }
+});
+
+function draw() {
+  const g = ctx, cx = W / 2, cy = H * .42, s = Math.min(W, H) / 260;
+  const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#1d3142'); bg.addColorStop(1, '#101a23');
+  g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#2b3743'; box(g, cx - 80 * s, cy + 46 * s, 160 * s, 12 * s, 6 * s); // Ablage
+
+  for (const f of fly) {
+    const p = f.t / .4, dx = f.k === 'M' ? -1 : f.k === 'E' ? 1 : 0, dy = dx ? 0 : 1;
+    g.save(); g.globalAlpha = 1 - p; g.translate(cx + dx * p * W * .4, cy + dy * p * H * .3); g.rotate(p * (dx || .4)); g.scale(s, s); f.it.d(g);
+    if (!f.ok) { g.strokeStyle = '#ff4d4d'; g.lineWidth = 6; g.beginPath(); g.moveTo(-22, -22); g.lineTo(22, 22); g.moveTo(22, -22); g.lineTo(-22, 22); g.stroke(); }
+    g.restore();
+  }
+  if (st === 'play') {
+    g.save(); g.translate(cx, cy); g.scale(s, s); cur.d(g); g.restore();
+    const p = tLeft / tMax;
+    g.fillStyle = '#0006'; box(g, cx - 80 * s, cy + 66 * s, 160 * s, 6 * s, 3 * s);
+    g.fillStyle = p < .3 ? '#ff4d4d' : '#ffd23f'; box(g, cx - 80 * s, cy + 66 * s, 160 * s * p, 6 * s, 3 * s);
+  }
+  if (st !== 'menu') {
+    g.textAlign = 'center'; g.textBaseline = 'top'; g.fillStyle = '#fff';
+    g.font = '900 30px system-ui, sans-serif'; g.fillText(euro(score), cx, 70);
+    g.font = '700 16px system-ui, sans-serif';
+    g.fillStyle = '#ff8a8a'; g.fillText('♥'.repeat(Math.max(0, lives)) + '♡'.repeat(3 - Math.max(0, lives)), cx, 108);
+    if (combo >= 10) { g.fillStyle = '#ffd23f'; g.fillText('Serie ' + combo + '  ×' + (1 + Math.floor(combo / 10)), cx, 132); }
+  }
+}
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  if (st === 'play') { tLeft -= dt; if (tLeft <= 0) miss(null); }
+  for (const f of fly) f.t += dt;
+  fly = fly.filter(f => f.t < .4);
+  draw(); requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

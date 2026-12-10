@@ -309,7 +309,8 @@ const ArcadeCore = (() => {
     'farbmischer': 'farbmischer_best',
     'formzwerge': 'formzwerge_best',
     'atomkraftwerk': 'atomkraftwerk_best',
-    'knochenbrecher': 'knochenbrecher_best'
+    'knochenbrecher': 'knochenbrecher_best',
+    'pfandautomat': 'pfandautomat_best'
   };
 
   function getScore(gameKey) {
