@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Lichterkette: Kabelsalat</title>
+<meta name="description" content="Die Lichterkette kommt verknotet aus dem Keller. Ziehe die Lämpchen so, dass sich kein Kabel mehr kreuzt – erst dann leuchtet alles.">
+<meta name="keywords" content="Lichterkette, Kabelsalat, Entwirren, Knoten, Puzzle, Logik, Browser Spiel, 2D">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#0b1026">
+<link rel="canonical" href="https://rwpxe.com/games/lichterkette.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Lichterkette: Kabelsalat">
+<meta property="og:description" content="Entwirre die Lichterkette, bis sich kein Kabel mehr kreuzt.">
+<meta property="og:locale" content="de_DE">
+<script defer src="https://umami.rwpxe.com/script.js" data-website-id="cb5d0067-4455-44c8-a10b-fe5432756eea"></script>
+<link rel="icon" type="image/x-icon" href="../src/favicon.ico">
+<script src="../src/arcade-core.js"></script>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #0b1026; color: #eef4f8;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; user-select: none; -webkit-user-select: none; }
+  #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+  .pill { position: fixed; top: calc(12px + env(safe-area-inset-top)); z-index: 50; min-height: 44px; min-width: 44px; padding: 0 16px;
+    display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; background: rgba(0,0,0,.55);
+    border: 1px solid rgba(255,255,255,.25); color: inherit; font-weight: 700; font-size: .9rem; font-family: inherit; text-decoration: none; cursor: pointer; }
+  #back { left: calc(12px + env(safe-area-inset-left)); }
+  #mute { right: calc(12px + env(safe-area-inset-right)); }
+  #mix { right: calc(68px + env(safe-area-inset-right)); }
+  #ov { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.6); padding: 20px; }
+  #ov[hidden] { display: none; }
+  #ov > div { max-width: 440px; text-align: center; background: #161d3d; border: 1px solid rgba(255,255,255,.2); border-radius: 18px; padding: 24px; }
+  #ov h1 { margin: 0 0 10px; font-size: 1.6rem; }
+  #ov p { line-height: 1.55; margin: 0 0 16px; }
+  #go { min-height: 48px; padding: 0 28px; border: 0; border-radius: 999px; background: #ffd23f; color: #111; font-weight: 800; font-size: 1rem; font-family: inherit; cursor: pointer; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<a id="back" class="pill" href="../index.html">← Hub</a>
+<button id="mix" class="pill" aria-label="Neu mischen" title="Neu mischen">🔀</button>
+<button id="mute" class="pill" aria-label="Ton an/aus"></button>
+<div id="ov"><div>
+  <h1 id="oh">Lichterkette</h1>
+  <p id="op">Jedes Jahr dasselbe: Die Lichterkette kommt als Knoten aus dem Keller.<br>
+    Ziehe die Lämpchen, bis sich <b>kein Kabel mehr kreuzt</b>. Rote Kabel sind noch verheddert, ein Lämpchen leuchtet erst, wenn alle seine Kabel frei sind.</p>
+  <button id="go">Los</button>
+</div></div>
+<script>
+const AC = window.ArcadeCore || null;
+const $ = id => document.getElementById(id);
+const cv = $('c'), ctx = cv.getContext('2d');
+let W, H;
+function resize() { const d = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = W * d; cv.height = H * d; ctx.setTransform(d, 0, 0, d, 0, 0); }
+addEventListener('resize', resize); resize();
+
+const mu = () => $('mute').textContent = AC && AC.isMuted() ? '🔇' : '🔊';
+$('mute').onclick = () => { if (AC) AC.toggleMute(); mu(); }; mu();
+function show(h, p, b) { $('oh').textContent = h; $('op').innerHTML = p; $('go').textContent = b; $('ov').hidden = false; $('go').focus(); }
+
+const COLS = ['#ff5a5a', '#ffd23f', '#5ad17a', '#5ab8ff', '#ff8ad1'];
+let best = (AC && Number(AC.getScore('lichterkette'))) || 0; // höchstes geschafftes Level
+let lvl = best + 1, P = [], E = [], bad = new Set(), drag = -1, moves = 0, st = 'menu', t = 0;
+
+// Schneiden sich die Strecken ab und cd? Berührungen zählen mit: ein Lämpchen auf fremdem Kabel ist auch verheddert.
+function cross(a, b, c, d) {
+  const o = (p, q, r) => Math.sign((q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x));
+  return o(a, b, c) !== o(a, b, d) && o(c, d, a) !== o(c, d, b);
+}
+function crossings(pts, edges) {
+  const s = new Set();
+  for (let i = 0; i < edges.length; i++) for (let j = i + 1; j < edges.length; j++) {
+    const [a, b] = edges[i], [c, d] = edges[j];
+    if (a === c || a === d || b === c || b === d) continue;
+    if (cross(pts[a], pts[b], pts[c], pts[d])) { s.add(i); s.add(j); }
+  }
+  return s;
+}
+
+function gen() {
+  const n = Math.min(5 + lvl, 40), pts = [];
+  while (pts.length < n) {
+    const p = { x: Math.random(), y: Math.random() };
+    if (pts.every(q => Math.hypot(p.x - q.x, p.y - q.y) > .6 / Math.sqrt(n))) pts.push(p);
+  }
+  // Kurze Paare zuerst verbinden, nur wenn nichts kreuzt: das Netz ist per Konstruktion lösbar.
+  const pairs = [];
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) pairs.push([i, j]);
+  const len = ([i, j]) => Math.hypot(pts[i].x - pts[j].x, pts[i].y - pts[j].y);
+  pairs.sort((a, b) => len(a) - len(b));
+  const deg = Array(n).fill(0); E = [];
+  for (const [i, j] of pairs) {
+    if (E.length >= n * 1.6) break;
+    if (deg[i] >= 4 || deg[j] >= 4) continue;
+    if (E.some(([c, d]) => c !== i && c !== j && d !== i && d !== j && cross(pts[i], pts[j], pts[c], pts[d]))) continue;
+    E.push([i, j]); deg[i]++; deg[j]++;
+  }
+  console.assert(crossings(pts, E).size === 0, 'Lösung muss kreuzungsfrei sein');
+  mix(n);
+}
+function mix(n = P.length) {
+  for (let tries = 0; tries < 30; tries++) {
+    const perm = [...Array(n).keys()].sort(() => Math.random() - .5);
+    P = perm.map(k => ({ x: .5 + .4 * Math.cos(k / n * 6.2832), y: .5 + .4 * Math.sin(k / n * 6.2832) }));
+    bad = crossings(P, E);
+    if (bad.size) break;
+  }
+  moves = 0; drag = -1; st = 'play';
+}
+
+function area() { const S = Math.min(W - 30, H - 150); return { S, ox: (W - S) / 2, oy: 100 + (H - 150 - S) / 2 }; }
+cv.addEventListener('pointerdown', e => {
+  if (st !== 'play') return;
+  const { S, ox, oy } = area(); let bd = 30;
+  P.forEach((p, i) => { const d = Math.hypot(ox + p.x * S - e.clientX, oy + p.y * S - e.clientY); if (d < bd) { bd = d; drag = i; } });
+  if (drag >= 0) { cv.setPointerCapture(e.pointerId); cv.style.cursor = 'grabbing'; }
+});
+cv.addEventListener('pointermove', e => {
+  if (drag < 0) return;
+  const { S, ox, oy } = area(), c = v => Math.max(0, Math.min(1, v));
+  P[drag].x = c((e.clientX - ox) / S); P[drag].y = c((e.clientY - oy) / S);
+  bad = crossings(P, E);
+});
+function drop() {
+  if (drag < 0) return;
+  drag = -1; moves++; cv.style.cursor = 'grab';
+  if (bad.size) { if (AC) AC.pop(); return; }
+  st = 'won'; if (AC) AC.powerup();
+  if (lvl > best) { best = lvl; if (AC) AC.saveScore('lichterkette', best); }
+  setTimeout(() => show('Es leuchtet!', `Level ${lvl} entwirrt in <b>${moves}</b> Zügen.`, 'Level ' + (lvl + 1)), 900);
+}
+cv.addEventListener('pointerup', drop); cv.addEventListener('pointercancel', drop);
+$('mix').onclick = () => { if (st === 'play') mix(); };
+$('go').onclick = () => { if (st === 'won') lvl++; $('ov').hidden = true; gen(); };
+
+function draw() {
+  const g = ctx, { S, ox, oy } = area(), X = p => ox + p.x * S, Y = p => oy + p.y * S;
+  const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#0b1026'); bg.addColorStop(1, '#1a2350');
+  g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  if (st === 'menu') return;
+  g.lineCap = 'round';
+  E.forEach(([a, b], i) => {
+    const x = bad.has(i);
+    g.strokeStyle = x ? '#b5484f' : '#2f8f57'; g.lineWidth = x ? 2 : 3; g.setLineDash(x ? [6, 6] : []);
+    g.beginPath(); g.moveTo(X(P[a]), Y(P[a])); g.lineTo(X(P[b]), Y(P[b])); g.stroke();
+  });
+  g.setLineDash([]);
+  const dark = new Set(); bad.forEach(i => { dark.add(E[i][0]); dark.add(E[i][1]); });
+  P.forEach((p, i) => {
+    const on = !dark.has(i), tw = st === 'won' ? .6 + .4 * Math.sin(t * 8 + i) : 1;
+    g.save(); g.shadowColor = COLS[i % 5]; g.shadowBlur = on ? 22 * tw : 0;
+    g.fillStyle = on ? COLS[i % 5] : '#4a5170'; g.globalAlpha = on ? .6 + .4 * tw : 1;
+    g.beginPath(); g.arc(X(p), Y(p), i === drag ? 15 : 12, 0, 7); g.fill(); g.restore();
+    g.strokeStyle = '#fff5'; g.lineWidth = 1.5; g.beginPath(); g.arc(X(p), Y(p), i === drag ? 15 : 12, 0, 7); g.stroke();
+  });
+  g.textAlign = 'center'; g.textBaseline = 'top'; g.fillStyle = '#fff'; g.font = '800 18px system-ui, sans-serif';
+  g.fillText(`Level ${lvl}  ·  verheddert: ${bad.size}  ·  Züge: ${moves}`, W / 2, 72);
+}
+function frame(now) { t = now / 1000; draw(); requestAnimationFrame(frame); }
+requestAnimationFrame(frame);
+if (best) $('go').textContent = 'Weiter mit Level ' + lvl;
+</script>
+</body>
+</html>
