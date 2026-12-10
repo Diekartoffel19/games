@@ -312,7 +312,8 @@ const ArcadeCore = (() => {
     'knochenbrecher': 'knochenbrecher_best',
     'pfandautomat': 'pfandautomat_best',
     'lichterkette': 'lichterkette_best',
-    'ampelmeister': 'ampelmeister_best'
+    'ampelmeister': 'ampelmeister_best',
+    'kleingarten': 'kleingarten_best'
   };
 
   function getScore(gameKey) {
