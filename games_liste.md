@@ -265,7 +265,7 @@ Die restlichen 67 Spiele wurden aus der 3D-Kandidatenliste entfernt, da eine 3D-
    - *Brückenbauer, Spaghetti-Brücken-Duell, Physik-Labor, Magnet-Puzzler, Knochenbrecher: Röntgen-Rampe (`games/knochenbrecher.html`)*  
    *Begründung:* Fachwerk- und Seilstatik (Euler-Bernoulli-Balken, Zug/Druck) lässt sich in 2D didaktisch perfekt ablesen. 3D-Balkenbau macht die Konstruktionsbedienung am Bildschirm extrem hakelig.
 7. **Kurzweilige Cartoon- & Reaktions-Microgames:**
-   - *Mini-Wahnsinn, Omas Nachschlag, Katzen-Chaos, Tauben-Terror, Flappy Bird, Knet-Sumo, Anime Clicker, Bad Haircut, Stinkefuß, Pfandautomat: Leergut-Stress (`games/pfandautomat.html`)*  
+   - *Mini-Wahnsinn, Omas Nachschlag, Katzen-Chaos, Tauben-Terror, Flappy Bird, Knet-Sumo, Anime Clicker, Bad Haircut, Stinkefuß, Pfandautomat: Leergut-Stress (`games/pfandautomat.html`), Ampelmeister: Kreuzung des Grauens (`games/ampelmeister.html`)*  
    *Begründung:* Der Charme dieser Spiele beruht auf spontanem WarioWare-Slapstick und handgezeichneten 2D-Vektor-/Pixel-Sprites.
 8. **Top-Down-Schleichspiele mit Licht & Schatten:**
    - *Omas WLAN (`games/omaswlan.html`)*  

@@ -311,7 +311,8 @@ const ArcadeCore = (() => {
     'atomkraftwerk': 'atomkraftwerk_best',
     'knochenbrecher': 'knochenbrecher_best',
     'pfandautomat': 'pfandautomat_best',
-    'lichterkette': 'lichterkette_best'
+    'lichterkette': 'lichterkette_best',
+    'ampelmeister': 'ampelmeister_best'
   };
 
   function getScore(gameKey) {

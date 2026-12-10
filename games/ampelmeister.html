@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Ampelmeister: Kreuzung des Grauens</title>
+<meta name="description" content="Die Ampelsteuerung ist ausgefallen, du schaltest von Hand. Lass den Verkehr fließen, räume die Kreuzung rechtzeitig und verhindere Crash und Hupkonzert.">
+<meta name="keywords" content="Ampel, Kreuzung, Verkehr, Ampelschaltung, Reaktionsspiel, Browser Spiel, 2D">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#24402c">
+<link rel="canonical" href="https://rwpxe.com/games/ampelmeister.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Ampelmeister: Kreuzung des Grauens">
+<meta property="og:description" content="Schalte zwei Ampeln von Hand und halte die Kreuzung am Laufen.">
+<meta property="og:locale" content="de_DE">
+<script defer src="https://umami.rwpxe.com/script.js" data-website-id="cb5d0067-4455-44c8-a10b-fe5432756eea"></script>
+<link rel="icon" type="image/x-icon" href="../src/favicon.ico">
+<script src="../src/arcade-core.js"></script>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #24402c; color: #eef4f8;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; user-select: none; -webkit-user-select: none; }
+  #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: pointer; }
+  .pill { position: fixed; top: calc(12px + env(safe-area-inset-top)); z-index: 50; min-height: 44px; min-width: 44px; padding: 0 16px;
+    display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; background: rgba(0,0,0,.55);
+    border: 1px solid rgba(255,255,255,.25); color: inherit; font-weight: 700; font-size: .9rem; font-family: inherit; text-decoration: none; cursor: pointer; }
+  #back { left: calc(12px + env(safe-area-inset-left)); }
+  #mute { right: calc(12px + env(safe-area-inset-right)); }
+  #ov { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.6); padding: 20px; }
+  #ov[hidden] { display: none; }
+  #ov > div { max-width: 440px; text-align: center; background: #1c2a22; border: 1px solid rgba(255,255,255,.2); border-radius: 18px; padding: 24px; }
+  #ov h1 { margin: 0 0 10px; font-size: 1.6rem; }
+  #ov p { line-height: 1.55; margin: 0 0 16px; }
+  #go { min-height: 48px; padding: 0 28px; border: 0; border-radius: 999px; background: #ffd23f; color: #111; font-weight: 800; font-size: 1rem; font-family: inherit; cursor: pointer; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<a id="back" class="pill" href="../index.html">← Hub</a>
+<button id="mute" class="pill" aria-label="Ton an/aus"></button>
+<div id="ov"><div>
+  <h1 id="oh">Ampelmeister</h1>
+  <p id="op">Die Steuerung ist ausgefallen, du schaltest von Hand.<br>
+    <b>Tippe auf eine Straße</b>, um ihre Ampel umzuschalten (oder ←/→ für die Querstraße, ↑/↓ für die Längsstraße).<br>
+    Erst die Kreuzung räumen lassen, dann die andere Richtung freigeben. Ein Crash beendet die Schicht, zu viel Warterei endet im Hupkonzert. Krankenwagen haben es eilig.</p>
+  <button id="go">Schicht beginnen</button>
+</div></div>
+<script>
+const AC = window.ArcadeCore || null;
+const $ = id => document.getElementById(id);
+const cv = $('c'), ctx = cv.getContext('2d');
+let W, H, K, VW, VH; // K: Weltmaßstab, damit auf dem Handy genug Stauraum bleibt
+function resize() {
+  const d = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = W * d; cv.height = H * d;
+  K = Math.min(1, Math.min(W, H) / 640); VW = W / K; VH = H / K; ctx.setTransform(d * K, 0, 0, d * K, 0, 0);
+}
+addEventListener('resize', resize); resize();
+
+const mu = () => $('mute').textContent = AC && AC.isMuted() ? '🔇' : '🔊';
+$('mute').onclick = () => { if (AC) AC.toggleMute(); mu(); }; mu();
+function show(h, p, b) { $('oh').textContent = h; $('op').innerHTML = p; $('go').textContent = b; $('ov').hidden = false; $('go').focus(); }
+
+// Richtungen: Ost, West (Achse 0) und Süd, Nord (Achse 1). s = Weg entlang der Spur, 0 = Kreuzungsmitte.
+const DIRS = [{ dx: 1, dy: 0, ax: 0 }, { dx: -1, dy: 0, ax: 0 }, { dx: 0, dy: 1, ax: 1 }, { dx: 0, dy: -1, ax: 1 }];
+const LW = 28, CL = 36, CW = 18, STOP = -(LW + 10 + CL / 2), GAP = CL + 12;
+const CARCOLS = ['#e74c3c', '#3498db', '#f1c40f', '#ecf0f1', '#9b59b6', '#34495e', '#e67e22'];
+let st = 'menu', green = [true, false], cars = [], score = 0, anger = 0, spawnT = 0, time = 0, boom = null;
+let best = (AC && Number(AC.getScore('ampelmeister'))) || 0;
+
+const half = ax => ax ? VH / 2 + CL : VW / 2 + CL; // Spurlänge bis zum Bildrand
+function pos(c) { // Rechtsverkehr: Spur liegt rechts der Fahrtrichtung
+  const d = DIRS[c.d];
+  return { x: VW / 2 + d.dx * c.s - d.dy * LW / 2, y: VH / 2 + d.dy * c.s + d.dx * LW / 2 };
+}
+function start() { green = [true, false]; cars = []; score = 0; anger = 0; spawnT = .5; time = 0; boom = null; st = 'play'; $('ov').hidden = true; }
+function end(title, why) {
+  st = 'over'; if (AC) AC.gameOver();
+  if (score > best) { best = score; if (AC) AC.saveScore('ampelmeister', best); }
+  setTimeout(() => show(title, `${why}<br>Durchgewinkt: <b>${score}</b> Autos<br>Rekord: ${best}`, 'Nochmal'), 700);
+}
+function toggle(ax) { if (st !== 'play') return; green[ax] = !green[ax]; if (AC) AC.playTone(green[ax] ? 880 : 440, .06, 'square', .06); }
+cv.addEventListener('pointerdown', e => toggle(Math.abs(e.clientX - W / 2) > Math.abs(e.clientY - H / 2) ? 0 : 1));
+addEventListener('keydown', e => {
+  const ax = { ArrowLeft: 0, ArrowRight: 0, ArrowUp: 1, ArrowDown: 1 }[e.key];
+  if (ax !== undefined && st === 'play') { e.preventDefault(); toggle(ax); }
+});
+$('go').onclick = start;
+
+function update(dt) {
+  time += dt; spawnT -= dt;
+  if (spawnT <= 0) {
+    spawnT = Math.max(.4, 1.1 - time * .008) * (.6 + Math.random() * .8);
+    const d = Math.random() * 4 | 0, L = half(DIRS[d].ax);
+    if (cars.some(c => c.d === d && c.s < -L + GAP)) anger += .04; // Rückstau bis zum Bildrand
+    else cars.push({ d, s: -L, v: 100, vmax: 95 + Math.random() * 30, col: CARCOLS[Math.random() * CARCOLS.length | 0], amb: time > 20 && Math.random() < .05, wait: 0 });
+  }
+  for (let d = 0; d < 4; d++) {
+    const lane = cars.filter(c => c.d === d).sort((a, b) => b.s - a.s), ax = DIRS[d].ax;
+    lane.forEach((c, i) => {
+      let lim = Infinity; // freie Strecke bis zum nächsten Hindernis
+      if (i) lim = lane[i - 1].s - GAP - c.s;
+      if (!green[ax] && c.s <= STOP) lim = Math.min(lim, STOP - c.s);
+      lim = Math.max(0, lim);
+      const want = Math.min(c.vmax, Math.sqrt(600 * lim));
+      c.v += Math.max(-500 * dt, Math.min(220 * dt, want - c.v));
+      c.s += Math.min(c.v * dt, lim);
+      c.wait = c.v < 8 ? c.wait + dt : 0;
+      if (c.wait > 3) anger += dt * (c.amb ? .06 : .012);
+      if (!c.done && c.s > LW + CL / 2) { c.done = true; score++; if (AC) AC.playTone(660, .04, 'sine', .04); }
+    });
+  }
+  cars = cars.filter(c => c.s < half(DIRS[c.d].ax));
+  anger = Math.max(0, anger - dt * .02);
+
+  for (const a of cars) if (!DIRS[a.d].ax && Math.abs(a.s) < 60) for (const b of cars) if (DIRS[b.d].ax && Math.abs(b.s) < 60) {
+    const p = pos(a), q = pos(b), r = CL / 2 + CW / 2 - 2;
+    if (Math.abs(p.x - q.x) < r && Math.abs(p.y - q.y) < r) {
+      boom = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 }; if (AC) AC.explosion();
+      return end('Crash!', 'Zwei Autos gleichzeitig auf der Kreuzung.');
+    }
+  }
+  if (anger >= 1) end('Hupkonzert!', 'Die Wartenden haben die Geduld verloren.');
+}
+
+function draw() {
+  const g = ctx, cx = VW / 2, cy = VH / 2;
+  g.fillStyle = '#2f5a3a'; g.fillRect(0, 0, VW, VH);
+  g.fillStyle = '#3b4048'; g.fillRect(0, cy - LW, VW, LW * 2); g.fillRect(cx - LW, 0, LW * 2, VH);
+  g.strokeStyle = '#fff8'; g.lineWidth = 2; g.setLineDash([14, 14]); g.beginPath();
+  g.moveTo(0, cy); g.lineTo(cx - LW - 12, cy); g.moveTo(cx + LW + 12, cy); g.lineTo(VW, cy);
+  g.moveTo(cx, 0); g.lineTo(cx, cy - LW - 12); g.moveTo(cx, cy + LW + 12); g.lineTo(cx, VH); g.stroke(); g.setLineDash([]);
+
+  DIRS.forEach((d, i) => { // Haltelinie + Ampel je Zufahrt
+    const p = pos({ d: i, s: -(LW + 8) }), on = green[d.ax];
+    g.fillStyle = '#fff'; g.fillRect(p.x - (d.dx ? 2 : LW / 2), p.y - (d.dy ? 2 : LW / 2), d.dx ? 4 : LW, d.dy ? 4 : LW);
+    const q = { x: p.x - d.dy * 30 - d.dx * 6, y: p.y + d.dx * 30 - d.dy * 6 };
+    g.fillStyle = '#111'; g.beginPath(); g.arc(q.x, q.y, 13, 0, 7); g.fill();
+    g.save(); g.shadowColor = g.fillStyle = on ? '#3dff7a' : '#ff3b3b'; g.shadowBlur = 14; g.beginPath(); g.arc(q.x, q.y, 9, 0, 7); g.fill(); g.restore();
+  });
+
+  for (const c of cars) {
+    const d = DIRS[c.d], p = pos(c);
+    g.save(); g.translate(p.x, p.y); g.rotate(Math.atan2(d.dy, d.dx));
+    g.fillStyle = c.amb ? '#fff' : c.col; g.beginPath(); g.roundRect(-CL / 2, -CW / 2, CL, CW, 4); g.fill();
+    g.fillStyle = '#0008'; g.fillRect(4, -CW / 2 + 2, 7, CW - 4);
+    if (c.amb) { g.fillStyle = '#e74c3c'; g.fillRect(-12, -2, 10, 4); g.fillRect(-9, -5, 4, 10); g.fillStyle = time * 6 % 2 < 1 ? '#3da5ff' : '#fff'; g.fillRect(-2, -4, 4, 8); }
+    else if (c.wait > 3) { g.fillStyle = '#ff3b3b'; g.beginPath(); g.arc(-CL / 2 + 5, 0, 3 + Math.sin(time * 12), 0, 7); g.fill(); } // hupt
+    g.restore();
+  }
+  if (boom) { g.font = '80px serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('💥', boom.x, boom.y); }
+
+  if (st !== 'menu') {
+    g.textAlign = 'center'; g.textBaseline = 'top'; g.fillStyle = '#fff'; g.font = '900 30px system-ui, sans-serif';
+    g.fillText(score, cx - 110, 70 / K - 4);
+    const bw = 160, bx = cx - 60, by = 70 / K + 6;
+    g.fillStyle = '#0008'; g.fillRect(bx, by, bw, 14); g.fillStyle = anger > .7 ? '#ff3b3b' : '#ffd23f'; g.fillRect(bx, by, bw * Math.min(1, anger), 14);
+    g.font = '700 12px system-ui, sans-serif'; g.fillStyle = '#fff'; g.fillText('Hup-Pegel', bx + bw / 2, by + 18);
+  }
+}
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  if (st === 'play') update(dt);
+  draw(); requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
