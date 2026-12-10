@@ -254,19 +254,19 @@ Die restlichen 67 Spiele wurden aus der 3D-Kandidatenliste entfernt, da eine 3D-
    - *Spire of Cards, Backpack Gladiator, Grundriss (Raum-Drafting-Roguelike, `games/grundriss.html`)*  
    *Begründung:* Inventarverwaltung und Kartenstapel benötigen saubere 2D-GUIs mit Tooltips und Hover-Zuständen. 3D-Karten verlangsamen das schnelle Lesen.
 3. **Finanz-, Strategie- & Text-Simulationen:**
-   - *Atomkraftwerk Tycoon (`games/atomkraftwerk.html`), Börsenhai: Trading-Terminal (`games/boersenhai.html`), Amtsschimmel: Behörden-Simulator (`games/amtsschimmel.html`), Wähl Mich! (Propaganda), El Patrón, Kiez Simulator*  
+   - *Kleingartenkolonie (`games/kleingarten.html`), Atomkraftwerk Tycoon (`games/atomkraftwerk.html`), Börsenhai: Trading-Terminal (`games/boersenhai.html`), Amtsschimmel: Behörden-Simulator (`games/amtsschimmel.html`), Wähl Mich! (Propaganda), El Patrón, Kiez Simulator*  
    *Begründung:* Diese Spiele basieren auf Diagrammen, Zeitreihen, Dialogbäumen, Formularen und Menüentscheidungen. Ein 3D-Canvas böte keinerlei spielmechanischen Nutzen.
 4. **Zelluläre Automaten & Pixel-Physik:**
    - *Pixel Alchemy (Sandbox), Game of Life*  
    *Begründung:* Partikelsimulationen mit fallendem Sand, Wasser und Feuer leben von der schnellen 2D-Zellmatrix. In 3D (Voxel-Physik) sinkt die Partikelanzahl von Millionen auf wenige Tausend bei extremem Rechenaufwand.
 5. **Reine 2D-Geometrie- & Schnitt-Puzzles:**
-   - *Pizza-Präzisionsschnitt, Spiegel-Zwillinge, Seed Maze, Zeitschleife, Echo-Dunkel*  
+   - *Pizza-Präzisionsschnitt, Spiegel-Zwillinge, Seed Maze, Zeitschleife, Echo-Dunkel, Lichterkette: Kabelsalat (`games/lichterkette.html`)*  
    *Begründung:* Mechaniken wie exaktes 50/50-Zerschneiden einer Fläche oder parallele Spiegelung auf X/Y-Achsen sind mathematisch an 2D-Flächen gebunden.
 6. **2D-Physikbrücken & Seil-Simulationen:**
    - *Brückenbauer, Spaghetti-Brücken-Duell, Physik-Labor, Magnet-Puzzler, Knochenbrecher: Röntgen-Rampe (`games/knochenbrecher.html`)*  
    *Begründung:* Fachwerk- und Seilstatik (Euler-Bernoulli-Balken, Zug/Druck) lässt sich in 2D didaktisch perfekt ablesen. 3D-Balkenbau macht die Konstruktionsbedienung am Bildschirm extrem hakelig.
 7. **Kurzweilige Cartoon- & Reaktions-Microgames:**
-   - *Mini-Wahnsinn, Omas Nachschlag, Katzen-Chaos, Tauben-Terror, Flappy Bird, Knet-Sumo, Anime Clicker, Bad Haircut, Stinkefuß*  
+   - *Mini-Wahnsinn, Omas Nachschlag, Katzen-Chaos, Tauben-Terror, Flappy Bird, Knet-Sumo, Anime Clicker, Bad Haircut, Stinkefuß, Pfandautomat: Leergut-Stress (`games/pfandautomat.html`), Ampelmeister: Kreuzung des Grauens (`games/ampelmeister.html`)*  
    *Begründung:* Der Charme dieser Spiele beruht auf spontanem WarioWare-Slapstick und handgezeichneten 2D-Vektor-/Pixel-Sprites.
 8. **Top-Down-Schleichspiele mit Licht & Schatten:**
    - *Omas WLAN (`games/omaswlan.html`)*  

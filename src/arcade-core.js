@@ -309,7 +309,11 @@ const ArcadeCore = (() => {
     'farbmischer': 'farbmischer_best',
     'formzwerge': 'formzwerge_best',
     'atomkraftwerk': 'atomkraftwerk_best',
-    'knochenbrecher': 'knochenbrecher_best'
+    'knochenbrecher': 'knochenbrecher_best',
+    'pfandautomat': 'pfandautomat_best',
+    'lichterkette': 'lichterkette_best',
+    'ampelmeister': 'ampelmeister_best',
+    'kleingarten': 'kleingarten_best'
   };
 
   function getScore(gameKey) {
