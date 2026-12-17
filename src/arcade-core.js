@@ -313,7 +313,8 @@ const ArcadeCore = (() => {
     'pfandautomat': 'pfandautomat_best',
     'lichterkette': 'lichterkette_best',
     'ampelmeister': 'ampelmeister_best',
-    'kleingarten': 'kleingarten_best'
+    'kleingarten': 'kleingarten_best',
+    'maehroboter': 'maehroboter_best'
   };
 
   function getScore(gameKey) {
