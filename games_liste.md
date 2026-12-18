@@ -396,3 +396,6 @@ Die restlichen 67 Spiele wurden aus der 3D-Kandidatenliste entfernt, da eine 3D-
 39. **Erkundung mit selbstgezeichneter Seekarte:**
    - *Kartograf (`games/kartograf.html`)*  
    *Begründung:* Das Spiel ist selbst eine Karte: Der Spieler zeichnet Küsten, Riffe, Lotungen und Peilungen mit Finger oder Maus auf ein Pergament, das 1:1 gegen die wahre Geografie bewertet wird. Das funktioniert nur in der Draufsicht – Pinselstriche, Symbole, Peillinien und die Genauigkeits-Heatmap müssen exakt in derselben Ebene liegen wie das Meer. Eine 3D-Kamera würde Maßstab und Lage verzerren und das präzise Zeichnen auf dem Handy unmöglich machen.
+39. **Bau-und-Physik-Rennen in der Seitenansicht:**
+   - *Seifenkiste (`games/seifenkiste.html`)*  
+   *Begründung:* Eine Seifenkiste lebt von Schwerpunkt, Radstand, Landewinkel und Gefälle – alles Größen, die in einer senkrechten Ebene wirken. Die 2D-Seitenansicht zeigt das Rasterbauen in der Garage und die Starrkörperphysik auf der Strecke eins zu eins: Man sieht, warum eine kopflastige Kiste beim Aufsetzen nach vorne kippt oder ein Rad abbricht. Kurven werden als Seitenführungs- und Kippmodell mit klarer Tempoanzeige gelöst, statt eine 3D-Kamera zu brauchen; so bleibt alles auf dem Handy flüssig und lesbar.
