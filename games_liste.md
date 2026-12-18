@@ -334,3 +334,6 @@ Die restlichen 67 Spiele wurden aus der 3D-Kandidatenliste entfernt, da eine 3D-
 24. **Kassen-Management mit Tagesphase:**
    - *Spätkauf: Nachtschicht im Kiez (`games/spaetkauf.html`)*  
    *Begründung:* Der Kern ist schnelles Erkennen und Antippen: Sprechblasen-Wünsche, Kühlschrank-Füllstand, Diebe am Regal und Müll am Boden müssen auf einen Blick lesbar sein – auch auf dem Handy. Eine feste 2D-Ladenansicht mit großen Emoji-Artikeln und DOM-Knöpfen liefert genau das; die Tagesphase (Großhandel, Preise, Ausbau) ist ohnehin Menü-UI. 3D würde Treffflächen verkleinern und die Hektik an der Kasse unübersichtlich machen.
+24. **Seitenansicht-Bohr-Roguelite mit Kachelwelt:**
+   - *Tunnelbohrer (`games/tunnelbohrer.html`)*  
+   *Begründung:* Das Spiel ist ein Querschnitt durch die Erdschichten: Bohren, Fallen, Steigen, fließendes Wasser und Lava, stürzendes Geröll und Gasexplosionen laufen alle auf einem Kachelraster ab, das in der Seitenansicht vollständig lesbar ist. Tiefe, Schichtgrenzen und der Rückweg nach oben sind auf einen Blick sichtbar, und die zelluläre Flüssigkeitssimulation bleibt in 2D schnell und auch auf dem Handy flüssig – eine 3D-Kamera würde Gänge verdecken und das präzise Ansteuern einzelner Felder erschweren.
