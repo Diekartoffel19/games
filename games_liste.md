@@ -376,3 +376,6 @@ Die restlichen 67 Spiele wurden aus der 3D-Kandidatenliste entfernt, da eine 3D-
 38. **Karten-Roguelikes mit DOM-Oberfläche:**
    - *Zirkusdirektor (`games/zirkusdirektor.html`)*  
    *Begründung:* Ein Deckbuilder lebt von lesbaren Karten, Zahlen und Absichten: Kartentexte, Applaus-Leiste, Charme, Statussymbole und die verzweigte Tourneekarte müssen auf dem Handy wie am Desktop scharf und antippbar sein. DOM-Karten mit CSS skalieren sauber, sind barrierearm und leicht zu bedienen; nur Konfetti, Funken und schwebende Zahlen laufen auf einem Canvas darüber. 3D würde Text verzerren und nichts zum taktischen Kern beitragen.
+39. **Schwarm-Simulation in der Seitenansicht:**
+   - *Starenschwarm (`games/starenschwarm.html`)*  
+   *Begründung:* Hunderte Boids mit Trennung, Ausrichtung und Zusammenhalt lassen sich in 2D-Canvas als ein einziger, batched gezeichneter Pfad flüssig darstellen – auch auf dem Handy. Die Seitenansicht macht den Kern lesbar: Dichte des Schwarms, Abstand zu Drähten, Rotorblättern und Netzen, Sturzflüge der Falken und die mit dem Zeiger gemalten Schwarmtänze liegen alle in einer Ebene. Eine 3D-Kamera würde die Wolke perspektivisch verzerren, Tiefe hinzufügen, die das Ausweichen unklar macht, und die Formerkennung der Tänze erschweren.
