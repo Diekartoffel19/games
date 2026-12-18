@@ -330,3 +330,7 @@ Die restlichen 67 Spiele wurden aus der 3D-Kandidatenliste entfernt, da eine 3D-
 23. **Seitenansicht-Metroidvania mit Raumkarte:**
    - *Bunkerstadt (`games/bunkerstadt.html`)*  
    *Begründung:* Ein Metroidvania lebt von präzisem Plattform-Timing (Coyote-Time, Sprungpuffer, Wandsprung) und einer lesbaren Karte aus rechteckigen Räumen. Beides funktioniert in der 2D-Seitenansicht am besten: Sprunghöhen, Gitter, Laserschranken und Lichtradius sind auf einem Kachelraster eindeutig, und die Minikarte bildet die Welt 1:1 ab. Eine 3D-Kamera würde Abstände verschleiern und das Backtracking unübersichtlich machen.
+
+24. **Kassen-Management mit Tagesphase:**
+   - *Spätkauf: Nachtschicht im Kiez (`games/spaetkauf.html`)*  
+   *Begründung:* Der Kern ist schnelles Erkennen und Antippen: Sprechblasen-Wünsche, Kühlschrank-Füllstand, Diebe am Regal und Müll am Boden müssen auf einen Blick lesbar sein – auch auf dem Handy. Eine feste 2D-Ladenansicht mit großen Emoji-Artikeln und DOM-Knöpfen liefert genau das; die Tagesphase (Großhandel, Preise, Ausbau) ist ohnehin Menü-UI. 3D würde Treffflächen verkleinern und die Hektik an der Kasse unübersichtlich machen.
