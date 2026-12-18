@@ -367,3 +367,6 @@ Die restlichen 67 Spiele wurden aus der 3D-Kandidatenliste entfernt, da eine 3D-
 24. **Newtonsche Top-Down-Weltraumphysik:**
    - *Kometenkratzer (`games/kometenkratzer.html`)*  
    *Begründung:* Trägheit, Schwerkraftsenken, Schleppseil und das Zerschneiden von Asteroiden entlang einer Laserlinie sind ebene Vektorprobleme: In der Draufsicht sind Flugbahnen, Schnittkanten, Schattenkegel bei Sonnenstürmen und Abstände zu Gefahren sofort ablesbar. Konvexe 2D-Polygone lassen sich exakt und flächentreu teilen, und die Steuerung per Stick oder Maus bleibt auch auf dem Handy präzise – eine 3D-Kamera würde Lage und Entfernung im leeren Raum nur verschleiern.
+24. **Seitenansicht-Strategie mit Spuren-Kampf:**
+   - *Gartenzwergkrieg (`games/gartenzwergkrieg.html`)*  
+   *Begründung:* Ein Lane-Battle lebt davon, Frontlinie, Reichweiten und Gelände auf einen Blick abzulesen. In der 2D-Seitenansicht sind alle Einheiten, Projektilbögen, Teiche, Beete und Hecken auf einer Linie eindeutig lesbar, und die prozedural gezeichneten Figuren bleiben auch auf dem Handy erkennbar. Eine 3D-Kamera würde Einheiten verdecken und das Timing beim Schicken der Truppen erschweren.
