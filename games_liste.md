@@ -330,3 +330,7 @@ Die restlichen 67 Spiele wurden aus der 3D-Kandidatenliste entfernt, da eine 3D-
 23. **Seitenansicht-Metroidvania mit Raumkarte:**
    - *Bunkerstadt (`games/bunkerstadt.html`)*  
    *Begründung:* Ein Metroidvania lebt von präzisem Plattform-Timing (Coyote-Time, Sprungpuffer, Wandsprung) und einer lesbaren Karte aus rechteckigen Räumen. Beides funktioniert in der 2D-Seitenansicht am besten: Sprunghöhen, Gitter, Laserschranken und Lichtradius sind auf einem Kachelraster eindeutig, und die Minikarte bildet die Welt 1:1 ab. Eine 3D-Kamera würde Abstände verschleiern und das Backtracking unübersichtlich machen.
+
+24. **Seitenansicht-Strategie mit Spuren-Kampf:**
+   - *Gartenzwergkrieg (`games/gartenzwergkrieg.html`)*  
+   *Begründung:* Ein Lane-Battle lebt davon, Frontlinie, Reichweiten und Gelände auf einen Blick abzulesen. In der 2D-Seitenansicht sind alle Einheiten, Projektilbögen, Teiche, Beete und Hecken auf einer Linie eindeutig lesbar, und die prozedural gezeichneten Figuren bleiben auch auf dem Handy erkennbar. Eine 3D-Kamera würde Einheiten verdecken und das Timing beim Schicken der Truppen erschweren.

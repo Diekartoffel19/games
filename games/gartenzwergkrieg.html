@@ -1,0 +1,1726 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Gartenzwergkrieg</title>
+<meta name="description" content="Seitenansicht-Strategie im Kleingarten: Schicke Gartenzwerge mit Schaufel, Schleuder, Gießkanne und Rasenmäher gegen Plastikflamingos, Spuckfrösche und den lila Zwergenclan. 30 Parzellen, Bossnachbarn, Werkstatt-Upgrades und Endlos-Modus.">
+<meta name="keywords" content="Gartenzwerge, Strategie, Lane Battle, Kleingarten, Browser Spiel, 2D">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#2f5a24">
+<link rel="icon" type="image/x-icon" href="../src/favicon.ico">
+<link rel="stylesheet" href="../style.css">
+<script src="../src/arcade-core.js"></script>
+<style>
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #2f5a24; }
+  body { user-select: none; -webkit-user-select: none; touch-action: none; }
+  #c { position: fixed; inset: 0; width: 100vw; height: 100vh; margin: 0; border: 0; border-radius: 0; max-width: none; background: #8fcbec; touch-action: none; }
+  .back { position: fixed; top: calc(8px + env(safe-area-inset-top)); left: calc(8px + env(safe-area-inset-left)); }
+  #st { position: fixed; inset: 0; overflow: auto; background: #111; color: #cfc; font: 13px/1.4 monospace; text-align: left; padding: 16px; white-space: pre-wrap; z-index: 200; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<a class="back" id="back" href="../index.html">← Hub</a>
+<script>
+'use strict';
+// =====================================================================
+//  LOGIK (rein, ohne DOM – per ?selftest oder node testbar)
+// =====================================================================
+function rng32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const popcount = n => (n & 1) + (n >> 1 & 1) + (n >> 2 & 1);
+
+const WORLD_W = 960, GROUND_Y = 272, P_SHED = 50, E_SHED = 910, SHED_HALF = 28, LEVEL_COUNT = 30;
+const CLS_NAME = { N: 'Nahkampf', F: 'Fernkampf', S: 'Schwer', U: 'Unterstützer', H: 'Held' };
+const BEATS = { N: 'F', F: 'S', S: 'N' };
+function classMult(a, d) {
+  if (BEATS[a] === d) return 1.5;
+  if (BEATS[d] === a) return 0.75;
+  return 1;
+}
+
+const UNITS = {
+  schaufel: { name: 'Schaufelzwerg', short: 'Schaufel', cls: 'N', cost: 30, hp: 72, dmg: 11, rate: 0.9, range: 22, speed: 34, cd: 2, desc: 'Robuster Nahkämpfer. Stark gegen Fernkämpfer.' },
+  schleuder: { name: 'Schleuderzwerg', short: 'Schleuder', cls: 'F', cost: 40, hp: 36, dmg: 9, rate: 1.1, range: 150, speed: 30, cd: 2.5, proj: 'stein', desc: 'Schießt Kiesel aus der Deckung. Stark gegen Schwere.' },
+  heiler: { name: 'Gießkannen-Heiler', short: 'Heiler', cls: 'U', cost: 50, hp: 44, dmg: 0, heal: 8, rate: 1, range: 100, speed: 30, cd: 6, desc: 'Bleibt hinter der Front und gießt verletzte Zwerge gesund.' },
+  maeher: { name: 'Rasenmäher-Tank', short: 'Mäher', cls: 'S', cost: 95, hp: 330, dmg: 16, rate: 1.2, range: 28, speed: 20, cd: 9, cleave: 34, desc: 'Panzer auf Rädern. Mäht Nahkämpfer in Reihe um.' },
+  igel: { name: 'Igel-Reiter', short: 'Igel', cls: 'N', cost: 55, hp: 90, dmg: 12, rate: 0.8, range: 22, speed: 64, cd: 5, charge: 3, thorns: 0.35, desc: 'Sehr schnell. Erster Treffer x3, Stacheln verletzen Nahkämpfer.' },
+  maulwurf: { name: 'Maulwurf', short: 'Maulwurf', cls: 'N', cost: 65, hp: 75, dmg: 15, rate: 0.9, range: 22, speed: 50, cd: 8, tunnel: true, desc: 'Gräbt unter der Front durch, taucht dahinter auf und betäubt.' },
+  schlauch: { name: 'Gartenschlauch-Zwerg', short: 'Schlauch', cls: 'F', cost: 80, hp: 60, dmg: 8, rate: 1.4, range: 115, speed: 26, cd: 8, aoe: 55, push: 12, desc: 'Spritzt Gruppen nass und drückt sie zurück.' },
+  held: { name: 'Opa Zipfelbart', short: 'Opa', cls: 'H', cost: 0, hp: 280, dmg: 20, rate: 0.9, range: 24, speed: 32, cd: 0, cleave: 26, hero: true, desc: 'Dein Held. Aura: +15 % Schaden für Zwerge in der Nähe. Fähigkeit: Kampfschrei.' },
+  // Gegner
+  flamingo: { name: 'Plastikflamingo', cls: 'N', cost: 30, hp: 62, dmg: 10, rate: 1, range: 24, speed: 36 },
+  frosch: { name: 'Spuckfrosch', cls: 'F', cost: 40, hp: 34, dmg: 8, rate: 1.1, range: 140, speed: 30, proj: 'spucke', amph: true },
+  huepfer: { name: 'Hüpffrosch', cls: 'N', cost: 45, hp: 48, dmg: 10, rate: 0.9, range: 22, speed: 52, jump: true, amph: true },
+  rzwerg: { name: 'Lila Schaufler', cls: 'N', cost: 30, hp: 72, dmg: 11, rate: 0.9, range: 22, speed: 34 },
+  rschleuder: { name: 'Lila Schleuderer', cls: 'F', cost: 40, hp: 36, dmg: 9, rate: 1.1, range: 150, speed: 30, proj: 'stein' },
+  ente: { name: 'Beton-Ente', cls: 'S', cost: 95, hp: 330, dmg: 15, rate: 1.3, range: 28, speed: 18, cleave: 30 },
+  windspiel: { name: 'Windspiel-Heiler', cls: 'U', cost: 50, hp: 44, dmg: 0, heal: 7, rate: 1, range: 100, speed: 30 },
+  // Bosse
+  b_flamingo: { name: 'Riesenflamingo Rosalinde', cls: 'N', cost: 0, hp: 1400, dmg: 26, rate: 1.2, range: 34, speed: 16, cleave: 40, boss: true },
+  b_frosch: { name: 'Froschkönig Quakus', cls: 'F', cost: 0, hp: 1250, dmg: 18, rate: 1.5, range: 170, speed: 14, proj: 'spucke', aoe: 50, boss: true, summon: 'huepfer', amph: true },
+  b_loewe: { name: 'Beton-Löwe Leopold', cls: 'S', cost: 0, hp: 2000, dmg: 28, rate: 1.4, range: 36, speed: 13, cleave: 44, boss: true },
+  b_brunnen: { name: 'Brunnen-Neptun', cls: 'F', cost: 0, hp: 1800, dmg: 16, rate: 1.7, range: 160, speed: 12, proj: 'welle', aoe: 55, push: 14, boss: true },
+  b_koenig: { name: 'Zwergenkönig Grimmbart', cls: 'H', cost: 0, hp: 2200, dmg: 22, rate: 1.1, range: 36, speed: 14, cleave: 40, boss: true, summon: 'rzwerg' }
+};
+const PLAYER_UNITS = ['schaufel', 'schleuder', 'heiler', 'maeher', 'igel', 'maulwurf', 'schlauch'];
+const UNLOCK_AT = { schaufel: 0, schleuder: 0, heiler: 2, held: 3, maeher: 6, igel: 9, maulwurf: 13, schlauch: 19 };
+
+const SPELLS = {
+  sprenger: { name: 'Rasensprenger', short: 'Sprenger', cost: 55, cd: 22, r: 90, dur: 5, pow: 10, unlock: 4, desc: 'Heilt alle Zwerge im Kreis 5 s lang.' },
+  korn: { name: 'Schneckenkorn', short: 'Korn', cost: 65, cd: 28, r: 80, dur: 5, pow: 12, unlock: 8, desc: 'Giftkörner: Schaden pro Sekunde und Gegner werden langsam.' },
+  blaeser: { name: 'Laubbläser', short: 'Bläser', cost: 85, cd: 38, r: 160, dur: 1.2, pow: 18, unlock: 15, desc: 'Pustet Gegner weit zurück und betäubt sie kurz.' }
+};
+
+const TRACKS = [
+  ...PLAYER_UNITS.map(k => ({ k, name: UNITS[k].name, max: 5, kind: 'unit' })),
+  { k: 'held', name: 'Opa Zipfelbart', max: 5, kind: 'unit' },
+  { k: 'kompost', name: 'Komposthaufen', max: 5, kind: 'eco', unlock: 0 },
+  { k: 'lager', name: 'Kompostsilo', max: 5, kind: 'eco', unlock: 1 },
+  { k: 'schuppen', name: 'Schuppen-Bretter', max: 5, kind: 'eco', unlock: 2 },
+  { k: 'kanone', name: 'Regentonnen-Kanone', max: 5, kind: 'eco', unlock: 5 },
+  ...Object.keys(SPELLS).map(k => ({ k, name: SPELLS[k].name, max: 3, kind: 'spell' }))
+];
+const TRACK = Object.fromEntries(TRACKS.map(t => [t.k, t]));
+
+function trackDesc(k, l) {
+  const t = TRACK[k];
+  if (t.kind === 'unit') return `Leben & Schaden +${Math.round(12 * l)} %`;
+  if (t.kind === 'spell') return `Wirkung +${25 * l} %, Abklingzeit −${8 * l} %`;
+  if (k === 'kompost') return `Kompost ${regenOf({ kompost: l }).toFixed(1)}/s`;
+  if (k === 'lager') return `Max. Kompost ${maxOf({ lager: l })}`;
+  if (k === 'schuppen') return `Schuppen ${shedHpOf({ schuppen: l })} LP`;
+  if (k === 'kanone') return l ? `Kanone ${turretDmg(l)} Schaden` : 'Schuppen schießt zurück';
+  return '';
+}
+
+const unitMult = l => 1 + 0.12 * (l || 0);
+const regenOf = u => 5 + 0.8 * (u.kompost || 0);
+const maxOf = u => 150 + 40 * (u.lager || 0);
+const shedHpOf = u => Math.round(1200 * (1 + 0.2 * (u.schuppen || 0)));
+const turretDmg = l => 8 + 7 * l;
+const spellPow = (u, k) => 1 + 0.25 * (u[k] || 0);
+const spellCdOf = (u, k) => SPELLS[k].cd * (1 - 0.08 * (u[k] || 0));
+
+function unlockedUnits(p) { return PLAYER_UNITS.filter(k => p >= UNLOCK_AT[k]); }
+function unlockedSpells(p) { return Object.keys(SPELLS).filter(k => p >= SPELLS[k].unlock); }
+function trackUnlocked(sv, k) {
+  const t = TRACK[k];
+  if (t.kind === 'unit') return sv.progress >= UNLOCK_AT[k];
+  if (t.kind === 'spell') return sv.progress >= SPELLS[k].unlock;
+  return sv.progress >= t.unlock;
+}
+function buyUpgrade(sv, k) {
+  const t = TRACK[k], l = sv.upg[k] || 0;
+  if (l >= t.max || !trackUnlocked(sv, k) || sv.medals < l + 1) return false;
+  sv.medals -= l + 1; sv.upg[k] = l + 1; return true;
+}
+
+const DISTRICTS = [
+  { name: 'Rosenweg', terrain: ['beet'], col: '#e58fb0', boss: 'b_flamingo' },
+  { name: 'Teichstraße', terrain: ['teich', 'beet'], col: '#6fb7d8', boss: 'b_frosch' },
+  { name: 'Heckenpfad', terrain: ['hecke', 'beet'], col: '#6caa4a', boss: 'b_loewe' },
+  { name: 'Brunnenallee', terrain: ['teich', 'hecke'], col: '#b9b2a6', boss: 'b_brunnen' },
+  { name: 'Vereinsplatz', terrain: ['hecke', 'teich', 'beet'], col: '#b48ad0', boss: 'b_koenig' }
+];
+const NEIGHBOURS = ['Herr Kübler', 'Frau Wendehals', 'Familie Pröpper', 'Herr Zackig', 'Frau Gieseke', 'Gräfin von Rosenbusch',
+  'Herr Matschke', 'Frau Quandel', 'Familie Wasserbaum', 'Herr Tümpel', 'Frau Seerose', 'Teichwart Quakenbusch',
+  'Herr Stutzer', 'Frau Buchsbaum', 'Familie Zaunkönig', 'Herr Grenzpfahl', 'Frau Liguster', 'Heckenmeister Schnippel',
+  'Herr Plätscher', 'Frau Fontäne', 'Familie Marmor', 'Herr Sockel', 'Frau Kies', 'Brunnenbaronin Sprudel',
+  'Kassenwart Pfennig', 'Schriftführerin Stempel', 'Herr Regelmann', 'Frau Satzung', 'Vize Ordnungsliebe', 'Vorsitzender Grimmbart'];
+const TERRAIN = {
+  beet: { name: 'Gemüsebeet', speed: 0.65, desc: 'verlangsamt alle' },
+  teich: { name: 'Gartenteich', speed: 0.5, desc: 'sehr langsam – Frösche schwimmen schnell' },
+  hecke: { name: 'Hecke', speed: 0.8, desc: 'Deckung: −35 % Fernkampfschaden' }
+};
+
+const CHALLENGES = {
+  zeit: { t: 'Siege in unter 2:30 Minuten', ok: b => b.time < 150 },
+  sparsam: { t: 'Schicke höchstens 14 Einheiten', ok: b => b.stats.deployed <= 14 },
+  schuppen: { t: 'Dein Schuppen bleibt über 90 %', ok: b => b.pShed.hp / b.pShed.max >= 0.9 },
+  keinzauber: { t: 'Keine Gartenzauber benutzen', ok: b => b.stats.spells === 0, need: p => p >= 4 },
+  heldlebt: { t: 'Opa Zipfelbart kämpft und fällt nie', ok: b => b.stats.heroDeployed && b.stats.heroDeaths === 0, need: p => p >= 3 },
+  nurnah: { t: 'Nur Nahkämpfer und Held schicken', ok: b => b.stats.ranged === 0 },
+  keintank: { t: 'Siege ohne Rasenmäher-Tank', ok: b => b.stats.tanks === 0, need: p => p >= 7 }
+};
+const CH_ORDER = ['zeit', 'sparsam', 'heldlebt', 'schuppen', 'nurnah', 'keinzauber', 'keintank'];
+
+function makeLevel(i) {
+  const d = Math.floor(i / 6), k = i % 6, D = DISTRICTS[d], r = rng32(1000 + i * 77);
+  let pool;
+  if (d === 0) pool = i === 0 ? ['flamingo'] : i === 1 ? ['flamingo', 'flamingo', 'frosch'] : i >= 4 ? ['flamingo', 'flamingo', 'frosch', 'frosch', 'huepfer'] : ['flamingo', 'flamingo', 'frosch', 'frosch'];
+  else if (d === 1) pool = i >= 9 ? ['frosch', 'frosch', 'huepfer', 'flamingo', 'ente'] : ['frosch', 'frosch', 'huepfer', 'flamingo'];
+  else if (d === 2) pool = i >= 15 ? ['rzwerg', 'rzwerg', 'rschleuder', 'flamingo', 'ente', 'windspiel'] : ['rzwerg', 'rzwerg', 'rschleuder', 'flamingo', 'ente'];
+  else if (d === 3) pool = ['frosch', 'huepfer', 'ente', 'windspiel', 'flamingo', 'rschleuder'];
+  else pool = ['rzwerg', 'rzwerg', 'rschleuder', 'ente', 'windspiel', 'huepfer', 'frosch'];
+  const nT = i < 2 ? 0 : i < 8 ? 1 : i < 18 ? 2 : 3, terrain = [];
+  for (let t = 0; t < nT; t++) {
+    const types = d === 0 ? ['beet'] : D.terrain;
+    const seg = 480 / nT, w = 60 + Math.floor(r() * 50);
+    terrain.push({ type: types[(t + i) % types.length], x: Math.round(250 + seg * t + (seg - w) * r()), w });
+  }
+  let ch = CH_ORDER[i % CH_ORDER.length];
+  if (CHALLENGES[ch].need && !CHALLENGES[ch].need(i)) ch = 'zeit';
+  return {
+    i, d, name: `Parzelle ${i + 1}`, owner: NEIGHBOURS[i], district: D.name, pool, terrain, challenge: ch,
+    income: 3.3 + i * 0.15, eStart: 40 + i * 3, eMult: 1 + 0.03 * i, eShed: 900 + 60 * i,
+    boss: k === 5 ? D.boss : null, bossMult: 1 + 0.025 * i, turret: Math.floor(i / 7), smart: i / 40
+  };
+}
+function makeEndless() {
+  return {
+    i: 12, d: 4, endless: true, name: 'Endlos-Verteidigung', owner: 'Alle Nachbarn', district: 'Vereinsplatz',
+    pool: ['flamingo', 'frosch', 'huepfer', 'rzwerg', 'rschleuder', 'ente', 'windspiel'], terrain: [{ type: 'beet', x: 470, w: 80 }],
+    challenge: null, income: 3.6, eStart: 40, eMult: 1, eShed: 0, boss: null, bossMult: 1, turret: 0, smart: 0.3
+  };
+}
+
+function defaultSave() {
+  return { v: 1, progress: 0, stars: new Array(LEVEL_COUNT).fill(0), medals: 0, upg: {}, endlessBest: 0, seen: {}, wins: 0, done: false };
+}
+
+function createBattle(level, sv, opts) {
+  opts = opts || {};
+  const up = sv.upg, p = sv.progress;
+  const b = {
+    level, endless: !!level.endless, rng: rng32(opts.seed || 1), time: 0, units: [], projs: [], areas: [], events: [], fxOn: !!opts.fx,
+    nextId: 1, upg: up, over: 0, eMult: level.eMult,
+    avail: { units: unlockedUnits(p), hero: p >= UNLOCK_AT.held, spells: unlockedSpells(p) },
+    p: { compost: 60, max: maxOf(up), regen: regenOf(up), cds: {}, spellCd: {}, heroCd: 0, shoutCd: 0, shoutT: 0 },
+    e: { compost: level.eStart, income: level.income, next: null, surgeT: 40, bossDone: false, bossT: 90, bossIdx: 0 },
+    pShed: { x: P_SHED, hp: shedHpOf(up), max: shedHpOf(up), turret: up.kanone || 0, turretT: 1, hitT: 0 },
+    eShed: level.endless ? null : { x: E_SHED, hp: level.eShed, max: level.eShed, turret: level.turret, turretT: 1, hitT: 0 },
+    stats: { deployed: 0, kills: 0, lost: 0, spells: 0, ranged: 0, tanks: 0, heroDeaths: 0, heroDeployed: false, dmg: 0 }
+  };
+  return b;
+}
+function ev(b, type, o) { if (b.fxOn) { o = o || {}; o.type = type; b.events.push(o); } }
+
+function spawn(b, key, side, x) {
+  const d = UNITS[key];
+  const m = side === 1 ? unitMult(b.upg[key]) : d.boss ? b.level.bossMult * (b.endless ? b.eMult : 1) : b.eMult;
+  const u = {
+    id: b.nextId++, key, d, side, x: x != null ? x : side === 1 ? P_SHED + SHED_HALF + 4 : (b.eShed ? E_SHED - SHED_HALF - 4 : WORLD_W - 12),
+    lane: d.boss ? 2 : Math.round((b.rng() * 2 - 1) * 11), hp: d.hp * m, max: d.hp * m, dmg: d.dmg * m, heal: (d.heal || 0) * m,
+    atkT: 0.3, tunnel: !!d.tunnel, jumped: false, charged: false, stun: 0, slow: 0, poison: 0, poisonDps: 0, flash: 0,
+    jumpT: 0, walkPh: b.rng() * 6, summonT: 9, moving: false, swing: 0, dead: false
+  };
+  b.units.push(u);
+  return u;
+}
+function heroUnit(b) { return b.units.find(u => u.key === 'held' && !u.dead) || null; }
+function sideCount(b, s) { let n = 0; for (const u of b.units) if (u.side === s && !u.dead) n++; return n; }
+function terrainAt(b, x) { for (const t of b.level.terrain) if (x >= t.x && x <= t.x + t.w) return t.type; return null; }
+function shedEdge(b, s) { // wo Einheiten der Seite s stehen bleiben
+  if (s === 1) return b.eShed ? E_SHED - SHED_HALF : WORLD_W - 40;
+  return P_SHED + SHED_HALF;
+}
+function targetable(u) { return !u.dead && !u.tunnel && u.jumpT <= 0; }
+
+function findTarget(b, u, range) {
+  let best = null, bd = 1e9;
+  for (const e of b.units) {
+    if (e.side === u.side || !targetable(e)) continue;
+    const dx = (e.x - u.x) * u.side;
+    if (dx >= -12 && dx <= range && dx < bd) { bd = dx; best = e; }
+  }
+  return best;
+}
+
+function damage(b, t, amount, src) {
+  if (t.dead) return 0;
+  let m = src ? classMult(src.d.cls, t.d.cls) : 1;
+  if (src && src.d.range > 60 && terrainAt(b, t.x) === 'hecke') m *= 0.65;
+  const v = amount * m;
+  t.hp -= v; t.flash = 0.12;
+  if (t.side === -1) b.stats.dmg += v;
+  ev(b, 'dmg', { x: t.x, y: GROUND_Y + t.lane - (t.d.boss ? 90 : 40), v, crit: m > 1, weak: m < 1, side: t.side });
+  if (src && !src.dead && src.d.range <= 40 && t.d.thorns) {
+    src.hp -= v * t.d.thorns; src.flash = 0.1;
+    if (src.hp <= 0) kill(b, src);
+  }
+  if (t.hp <= 0) kill(b, t);
+  return v;
+}
+function kill(b, t) {
+  if (t.dead) return;
+  t.dead = true;
+  if (t.side === -1) { b.stats.kills++; b.p.compost = Math.min(b.p.max, b.p.compost + (t.d.cost || 0) * 0.3); }
+  else {
+    b.stats.lost++;
+    if (t.key === 'held') { b.stats.heroDeaths++; b.p.heroCd = 35; }
+  }
+  ev(b, 'die', { key: t.key, x: t.x, y: GROUND_Y + t.lane, side: t.side, boss: !!t.d.boss });
+}
+function hitArea(b, x, r, side, amount, src, push, stun) {
+  for (const e of b.units) {
+    if (e.side === side || !targetable(e) || Math.abs(e.x - x) > r) continue;
+    damage(b, e, amount, src);
+    if (push && !e.d.boss) e.x = clamp(e.x + side * push, P_SHED + SHED_HALF, b.eShed ? E_SHED - SHED_HALF : WORLD_W - 12);
+    if (stun) e.stun = Math.max(e.stun, stun);
+  }
+}
+function shedDamage(b, sh, amt, side) {
+  if (!sh || b.over) return;
+  sh.hp -= amt; sh.hitT = 0.2;
+  ev(b, 'shedhit', { x: sh.x, side });
+  if (sh.hp <= 0) { sh.hp = 0; b.over = sh === b.eShed ? 1 : -1; ev(b, 'end', { win: b.over === 1 }); }
+}
+
+function attackMult(b, u) {
+  let m = 1;
+  if (u.side === 1) {
+    if (b.p.shoutT > 0) m *= 1.4;
+    const h = b.heroU;
+    if (h && h !== u && Math.abs(h.x - u.x) < 90) m *= 1.15;
+  }
+  return m;
+}
+function doAttack(b, u, t) {
+  const d = u.d, s = u.side;
+  let dmg = u.dmg * attackMult(b, u);
+  u.swing = 0.25;
+  const isShed = t.hp !== undefined && t.d === undefined;
+  if (d.proj) {
+    const tx = isShed ? t.x - s * SHED_HALF : t.x;
+    b.projs.push({ x0: u.x + s * 8, x: u.x, tx, target: t, shed: isShed, side: s, dmg, kind: d.proj, t: 0, dur: Math.max(0.15, Math.abs(tx - u.x) / 330), src: u, aoe: d.aoe || 0, push: d.push || 0, y0: GROUND_Y + u.lane - (d.boss ? 70 : 26) });
+    ev(b, 'shoot', { kind: d.proj });
+    return;
+  }
+  if (isShed) { shedDamage(b, t, dmg, s); ev(b, 'hit', { x: t.x - s * SHED_HALF, y: GROUND_Y - 30, big: false }); return; }
+  if (d.aoe) { // Schlauch: Sprühstrahl
+    hitArea(b, t.x, d.aoe, s, dmg, u, d.push, 0);
+    ev(b, 'spray', { x1: u.x + s * 12, x2: t.x, y: GROUND_Y + u.lane - 18 });
+    return;
+  }
+  if (d.charge && !u.charged) { dmg *= d.charge; u.charged = true; ev(b, 'charge', { x: t.x }); }
+  damage(b, t, dmg, u);
+  if (d.cleave) for (const o of b.units) if (o !== t && o.side !== s && targetable(o) && Math.abs(o.x - t.x) < d.cleave) damage(b, o, dmg * 0.6, u);
+  ev(b, 'hit', { x: t.x - s * 6, y: GROUND_Y + t.lane - 20, big: !!(d.boss || d.cleave || d.charge) });
+}
+
+function surface(b, u) {
+  u.tunnel = false;
+  for (const e of b.units) if (e.side !== u.side && targetable(e) && Math.abs(e.x - u.x) < 45) { e.stun = Math.max(e.stun, 1); damage(b, e, 20 * unitMult(b.upg.maulwurf), null); }
+  ev(b, 'surface', { x: u.x });
+}
+
+function updateUnit(b, u, dt) {
+  const d = u.d, s = u.side;
+  u.flash = Math.max(0, u.flash - dt); u.swing = Math.max(0, u.swing - dt);
+  u.slow = Math.max(0, u.slow - dt); u.atkT = Math.max(0, u.atkT - dt);
+  u.moving = false;
+  if (u.poison > 0) { u.poison -= dt; u.hp -= u.poisonDps * dt; if (u.hp <= 0) { kill(b, u); return; } }
+  if (u.jumpT > 0) { u.jumpT -= dt; u.x += s * 150 * dt; u.x = s === 1 ? Math.min(u.x, shedEdge(b, 1)) : Math.max(u.x, shedEdge(b, -1)); return; }
+  if (u.stun > 0) { u.stun -= dt; return; }
+  if (d.summon) { u.summonT -= dt; if (u.summonT <= 0) { u.summonT = 16; for (let i = 0; i < 2; i++) spawn(b, d.summon, s, u.x + s * (10 + i * 8)); ev(b, 'summon', { x: u.x }); } }
+  const ter = u.tunnel ? null : terrainAt(b, u.x);
+  let spd = d.speed * (ter ? (ter === 'teich' && d.amph ? 1.2 : TERRAIN[ter].speed) : 1) * (u.slow > 0 ? 0.55 : 1) * (s === 1 && b.p.shoutT > 0 ? 1.3 : 1);
+  const edge = shedEdge(b, s);
+  const move = () => { u.x += s * spd * dt; if ((u.x - edge) * s > 0) u.x = edge; u.moving = true; u.walkPh += dt * spd * 0.3; };
+
+  if (u.tunnel) {
+    let front = null;
+    for (const e of b.units) if (e.side !== s && targetable(e) && (front === null || (e.x - front) * s < 0)) front = e.x;
+    move();
+    if ((front !== null && (u.x - front) * s > 50) || Math.abs(edge - u.x) < 30) surface(b, u);
+    return;
+  }
+  if (d.heal) {
+    let best = null, br = 1;
+    let frontAlly = null;
+    for (const a of b.units) {
+      if (a.side !== s || a.dead || a.tunnel) continue;
+      if (a !== u && !a.d.heal && (frontAlly === null || (a.x - frontAlly) * s > 0)) frontAlly = a.x;
+      if (a === u && u.hp >= u.max) continue;
+      const r = a.hp / a.max;
+      if (Math.abs(a.x - u.x) <= d.range && r < br) { br = r; best = a; }
+    }
+    if (best && u.atkT <= 0) { best.hp = Math.min(best.max, best.hp + u.heal); u.atkT = d.rate; u.swing = 0.3; ev(b, 'heal', { x: best.x, y: GROUND_Y + best.lane - 30 }); }
+    const foeNear = findTarget(b, u, 125);
+    const limit = frontAlly === null ? (s === 1 ? P_SHED + 110 : E_SHED - 110) : frontAlly - s * 35;
+    if (!foeNear && (limit - u.x) * s > 0) move();
+    return;
+  }
+  const t = findTarget(b, u, d.range);
+  if (t) {
+    if (d.jump && !u.jumped && d.range < 40) { u.jumped = true; u.jumpT = 0.6; ev(b, 'jump', { x: u.x }); return; }
+    if (u.atkT <= 0) { u.atkT = d.rate; doAttack(b, u, t); }
+    return;
+  }
+  const sh = s === 1 ? b.eShed : b.pShed;
+  if (sh && Math.abs(edge - u.x) <= Math.max(6, d.range - 2)) {
+    if (u.atkT <= 0) { u.atkT = d.rate; doAttack(b, u, sh); }
+    return;
+  }
+  move();
+}
+
+function pickEnemy(b) {
+  const L = b.level, pool = L.pool;
+  if (b.rng() < L.smart) {
+    const cnt = { N: 0, F: 0, S: 0 };
+    for (const u of b.units) if (u.side === 1 && !u.dead && cnt[u.d.cls] !== undefined) cnt[u.d.cls]++;
+    const dom = Object.keys(cnt).sort((a, c) => cnt[c] - cnt[a])[0];
+    if (cnt[dom] >= 2) {
+      const counters = pool.filter(k => BEATS[UNITS[k].cls] === dom);
+      if (counters.length) return counters[Math.floor(b.rng() * counters.length)];
+    }
+  }
+  return pool[Math.floor(b.rng() * pool.length)];
+}
+function enemyAI(b, dt) {
+  const E = b.e, L = b.level;
+  if (b.endless) {
+    b.eMult = 1 + b.time * 0.003;
+    E.income = 3.6 + b.time * 0.013;
+    E.bossT -= dt;
+    if (E.bossT <= 0) {
+      E.bossT = 100;
+      const keys = ['b_flamingo', 'b_frosch', 'b_loewe', 'b_brunnen', 'b_koenig'];
+      const k = keys[E.bossIdx++ % keys.length];
+      spawn(b, k, -1);
+      ev(b, 'boss', { name: UNITS[k].name });
+    }
+  }
+  E.compost += E.income * dt * (b.time > 360 ? 1.5 : 1);
+  E.surgeT -= dt;
+  if (E.surgeT <= 0) { E.surgeT = 45 - Math.min(15, L.i * 0.5); E.compost += 40 + L.i * 4; ev(b, 'surge', {}); }
+  if (!E.next) E.next = pickEnemy(b);
+  if (E.compost >= UNITS[E.next].cost && sideCount(b, -1) < 28) { E.compost -= UNITS[E.next].cost; spawn(b, E.next, -1); E.next = null; }
+  if (L.boss && !E.bossDone && (b.time > 50 || b.eShed.hp < b.eShed.max * 0.7)) {
+    E.bossDone = true; spawn(b, L.boss, -1); ev(b, 'boss', { name: UNITS[L.boss].name });
+  }
+}
+
+function updateTurret(b, sh, side, dt) {
+  if (!sh || !sh.turret) return;
+  sh.turretT -= dt;
+  if (sh.turretT > 0) return;
+  let best = null, bd = 230;
+  for (const e of b.units) if (e.side !== side && targetable(e) && Math.abs(e.x - sh.x) < bd) { bd = Math.abs(e.x - sh.x); best = e; }
+  if (!best) { sh.turretT = 0.2; return; }
+  sh.turretT = 1.5;
+  b.projs.push({ x0: sh.x, x: sh.x, tx: best.x, target: best, shed: false, side, dmg: turretDmg(sh.turret), kind: 'kanone', t: 0, dur: Math.max(0.2, bd / 330), src: null, aoe: 0, push: 0, y0: GROUND_Y - 70 });
+  ev(b, 'shoot', { kind: 'kanone' });
+}
+
+function step(b, dt) {
+  if (b.over) return;
+  b.time += dt;
+  const P = b.p;
+  P.compost = Math.min(P.max, P.compost + P.regen * dt * (b.time > 360 ? 1.5 : 1));
+  for (const k in P.cds) P.cds[k] = Math.max(0, P.cds[k] - dt);
+  for (const k in P.spellCd) P.spellCd[k] = Math.max(0, P.spellCd[k] - dt);
+  P.heroCd = Math.max(0, P.heroCd - dt); P.shoutCd = Math.max(0, P.shoutCd - dt); P.shoutT = Math.max(0, P.shoutT - dt);
+  b.pShed.hitT = Math.max(0, b.pShed.hitT - dt); if (b.eShed) b.eShed.hitT = Math.max(0, b.eShed.hitT - dt);
+  enemyAI(b, dt);
+  b.heroU = heroUnit(b);
+  for (const a of b.areas) {
+    a.t -= dt;
+    const S = SPELLS[a.key];
+    for (const u of b.units) {
+      if (u.dead || u.tunnel || Math.abs(u.x - a.x) > S.r) continue;
+      if (a.key === 'sprenger' && u.side === 1) u.hp = Math.min(u.max, u.hp + a.pow * dt);
+      if (a.key === 'korn' && u.side === -1) { u.poison = 0.3; u.poisonDps = a.pow; u.slow = 0.3; }
+    }
+  }
+  b.areas = b.areas.filter(a => a.t > 0);
+  const list = b.units.slice();
+  for (const u of list) if (!u.dead) updateUnit(b, u, dt);
+  for (const pr of b.projs) {
+    pr.t += dt;
+    if (!pr.shed && !pr.target.dead) pr.tx = pr.target.x;
+    pr.x = pr.x0 + (pr.tx - pr.x0) * Math.min(1, pr.t / pr.dur);
+    if (pr.t >= pr.dur) {
+      pr.done = true;
+      if (pr.shed) shedDamage(b, pr.target, pr.dmg, pr.side);
+      else if (pr.aoe) hitArea(b, pr.tx, pr.aoe, pr.side, pr.dmg, pr.src, pr.push, 0);
+      else if (targetable(pr.target)) damage(b, pr.target, pr.dmg, pr.src);
+      ev(b, 'impact', { x: pr.tx, y: pr.shed ? GROUND_Y - 30 : GROUND_Y - 20, kind: pr.kind, aoe: pr.aoe });
+    }
+  }
+  b.projs = b.projs.filter(p => !p.done);
+  updateTurret(b, b.pShed, 1, dt);
+  updateTurret(b, b.eShed, -1, dt);
+  b.units = b.units.filter(u => !u.dead);
+}
+
+// ---- Spieleraktionen ----
+function canDeploy(b, k) {
+  return !b.over && b.avail.units.includes(k) && b.p.compost >= UNITS[k].cost && !(b.p.cds[k] > 0) && sideCount(b, 1) < 30;
+}
+function deploy(b, k) {
+  if (!canDeploy(b, k)) return false;
+  const d = UNITS[k];
+  b.p.compost -= d.cost; b.p.cds[k] = d.cd;
+  const u = spawn(b, k, 1);
+  b.stats.deployed++;
+  if (d.cls === 'F') b.stats.ranged++;
+  if (k === 'maeher') b.stats.tanks++;
+  ev(b, 'deploy', { x: u.x, key: k });
+  return true;
+}
+function canHero(b) { return !b.over && b.avail.hero && !heroUnit(b) && b.p.heroCd <= 0; }
+function deployHero(b) {
+  if (!canHero(b)) return false;
+  spawn(b, 'held', 1); b.stats.heroDeployed = true;
+  ev(b, 'deploy', { x: P_SHED + 30, key: 'held' });
+  return true;
+}
+function canShout(b) { return !b.over && !!heroUnit(b) && b.p.shoutCd <= 0; }
+function heroShout(b) {
+  if (!canShout(b)) return false;
+  b.p.shoutT = 6; b.p.shoutCd = 25;
+  ev(b, 'shout', { x: heroUnit(b).x });
+  return true;
+}
+function canSpell(b, k) { return !b.over && b.avail.spells.includes(k) && b.p.compost >= SPELLS[k].cost && !(b.p.spellCd[k] > 0); }
+function castSpell(b, k, x) {
+  if (!canSpell(b, k)) return false;
+  const S = SPELLS[k], pow = S.pow * spellPow(b.upg, k);
+  x = clamp(x, 60, WORLD_W - 60);
+  b.p.compost -= S.cost; b.p.spellCd[k] = spellCdOf(b.upg, k); b.stats.spells++;
+  if (k === 'blaeser') hitArea(b, x, S.r, 1, pow, null, 100, S.dur);
+  else b.areas.push({ key: k, x, t: S.dur, pow });
+  ev(b, 'spell', { key: k, x });
+  return true;
+}
+
+function applyResult(sv, b) {
+  if (b.endless) {
+    const waves = Math.floor(b.time / 30), medals = Math.floor(waves / 2), record = b.time > sv.endlessBest;
+    sv.medals += medals; if (record) sv.endlessBest = b.time;
+    return { endless: true, waves, medals, record };
+  }
+  const won = b.over === 1, L = b.level.i;
+  let bits = 0;
+  if (won) {
+    bits = 1;
+    if (b.pShed.hp / b.pShed.max >= 0.6) bits |= 2;
+    if (CHALLENGES[b.level.challenge].ok(b)) bits |= 4;
+    sv.wins++;
+  }
+  const old = sv.stars[L] || 0, nw = bits & ~old;
+  let medals = popcount(nw) * 2;
+  if (won && !nw) medals = 1;
+  sv.stars[L] = old | bits; sv.medals += medals;
+  let unlockedNext = false;
+  if (won && sv.progress === L) { sv.progress = L + 1; unlockedNext = true; }
+  if (won && L === LEVEL_COUNT - 1) sv.done = true;
+  return { won, bits, newBits: nw, medals, unlockedNext };
+}
+
+// ---- Bot (Selbsttest) ----
+function botThink(b, smart) {
+  const av = b.avail;
+  if (!smart) {
+    const order = ['schaufel', 'schaufel', 'schleuder'];
+    b._bi = b._bi || 0;
+    if (deploy(b, order[b._bi % order.length])) b._bi++;
+    return;
+  }
+  if (av.hero) { deployHero(b); const h = heroUnit(b); if (h && findTarget(b, h, 120)) heroShout(b); }
+  const foes = b.units.filter(u => u.side === -1);
+  for (const k of av.spells) {
+    if (!canSpell(b, k)) continue;
+    if (k === 'sprenger') {
+      for (const a of b.units) if (a.side === 1 && b.units.filter(o => o.side === 1 && o.hp < o.max * 0.7 && Math.abs(o.x - a.x) < 80).length >= 3) { castSpell(b, k, a.x); break; }
+    } else {
+      for (const f of foes) if (foes.filter(o => Math.abs(o.x - f.x) < 70).length >= 3 || (f.d.boss && f.x < 500)) { castSpell(b, k, f.x); break; }
+    }
+  }
+  const cnt = { N: 0, F: 0, S: 0, U: 0, H: 0 };
+  for (const f of foes) cnt[f.d.cls] += f.d.boss ? 3 : 1;
+  const own = { N: 0, F: 0, S: 0, U: 0 };
+  for (const u of b.units) if (u.side === 1 && own[u.d.cls] !== undefined) own[u.d.cls]++;
+  const has = k => av.units.includes(k);
+  let want;
+  if (own.N + own.S < 2) want = cnt.S > cnt.N && has('maeher') ? 'schaufel' : (has('maeher') && cnt.N >= 3 ? 'maeher' : 'schaufel');
+  else if (own.F < 2 || cnt.S >= 2) want = has('schlauch') && cnt.N + cnt.F >= 4 ? 'schlauch' : 'schleuder';
+  else if (has('heiler') && own.U < 1 && own.N + own.S >= 3) want = 'heiler';
+  else if (cnt.N >= 3 && has('maeher')) want = 'maeher';
+  else if (cnt.F >= 2) want = has('igel') ? 'igel' : 'schaufel';
+  else if (has('maulwurf') && b.rng() < 0.2) want = 'maulwurf';
+  else want = b.rng() < 0.5 ? 'schaufel' : 'schleuder';
+  deploy(b, want);
+}
+function simulate(level, sv, mode, seed, maxT) {
+  const b = createBattle(level, sv, { seed: seed || 1 });
+  const dt = 1 / 20; let bt = 0; maxT = maxT || 900;
+  while (!b.over && b.time < maxT) {
+    bt -= dt;
+    if (bt <= 0) { bt = 0.5; if (mode !== 'idle') botThink(b, mode === 'smart'); }
+    step(b, dt);
+  }
+  return b;
+}
+function spendMedals(sv) {
+  const prio = ['kompost', 'schaufel', 'schleuder', 'held', 'schuppen', 'maeher', 'lager', 'heiler', 'kanone', 'igel', 'korn', 'sprenger', 'schlauch', 'maulwurf', 'blaeser'];
+  let bought = true;
+  while (bought) {
+    bought = false;
+    for (const k of prio) {
+      const l = sv.upg[k] || 0;
+      if (l < 5 && trackUnlocked(sv, k) && prio.every(o => !trackUnlocked(sv, o) || (sv.upg[o] || 0) >= l || (sv.upg[o] || 0) >= TRACK[o].max)) {
+        if (buyUpgrade(sv, k)) { bought = true; break; }
+      }
+    }
+  }
+}
+function simulateCampaign(limit) {
+  const sv = defaultSave(); let farmed = 0;
+  for (let i = 0; i < limit; i++) {
+    let won = false;
+    for (let tryN = 0; tryN < 6 && !won; tryN++) {
+      const b = simulate(makeLevel(i), sv, 'smart', 7 + tryN * 13);
+      applyResult(sv, b); spendMedals(sv);
+      won = b.over === 1;
+      if (!won && i > 0) { for (let f = 0; f < 3; f++) { const fb = simulate(makeLevel(i - 1), sv, 'smart', 99 + f + tryN * 5); applyResult(sv, fb); farmed++; } spendMedals(sv); }
+    }
+    if (!won) return { reached: i, sv, farmed };
+  }
+  return { reached: limit, sv, farmed };
+}
+
+function selfTest() {
+  const out = []; let fails = 0;
+  const ok = (c, m) => { if (c) out.push('ok   ' + m); else { fails++; out.push('FAIL ' + m); } };
+  ok(classMult('N', 'F') === 1.5 && classMult('F', 'S') === 1.5 && classMult('S', 'N') === 1.5, 'Dreieck: Vorteil 1.5x');
+  ok(classMult('F', 'N') === 0.75 && classMult('N', 'S') === 0.75, 'Dreieck: Nachteil 0.75x');
+  ok(classMult('U', 'N') === 1 && classMult('H', 'S') === 1, 'Unterstützer/Held neutral');
+  const sv0 = defaultSave();
+  const b = createBattle(makeLevel(0), sv0, { seed: 3 });
+  const a = spawn(b, 'schaufel', 1), f = spawn(b, 'frosch', -1);
+  const hp0 = f.hp; damage(b, f, 10, a);
+  ok(Math.abs(hp0 - f.hp - 15) < 1e-9, 'Schaufel trifft Frosch mit 15 statt 10');
+  const ig = spawn(b, 'igel', 1), fl = spawn(b, 'flamingo', -1), ihp = fl.hp;
+  damage(b, ig, 20, fl);
+  ok(Math.abs(fl.hp - (ihp - 7)) < 1e-9, 'Igel-Stacheln reflektieren 35 %');
+  ok(Math.abs(unitMult(3) - 1.36) < 1e-9, 'Upgrade Stufe 3 = +36 %');
+  const sv2 = defaultSave(); sv2.upg.schaufel = 2;
+  const b2 = createBattle(makeLevel(0), sv2, {});
+  ok(Math.abs(spawn(b2, 'schaufel', 1).max - 72 * 1.24) < 1e-9, 'Upgrade wirkt auf Leben');
+  const b3 = createBattle(makeLevel(0), sv0, {}); b3.p.compost = 0;
+  ok(!deploy(b3, 'schaufel'), 'Ohne Kompost kein Einsatz');
+  b3.p.compost = 100; ok(deploy(b3, 'schaufel') && !deploy(b3, 'schaufel'), 'Abklingzeit verhindert Spam');
+  ok(!deploy(b3, 'maeher'), 'Gesperrte Einheit nicht einsetzbar');
+  const sv4 = defaultSave(); sv4.medals = 3;
+  ok(buyUpgrade(sv4, 'kompost') && buyUpgrade(sv4, 'kompost') && sv4.medals === 0 && !buyUpgrade(sv4, 'kompost'), 'Upgrade-Kosten 1, 2, …');
+  for (let i = 0; i < 3; i++) {
+    const sv = defaultSave(); sv.progress = i;
+    const r = simulate(makeLevel(i), sv, 'simple', 5);
+    ok(r.over === 1, `Level ${i + 1} mit einfachem Bot gewonnen (${Math.round(r.time)} s)`);
+  }
+  const idle = simulate(makeLevel(0), defaultSave(), 'idle', 5);
+  ok(idle.over === -1, `Nichtstun verliert Level 1 (${Math.round(idle.time)} s)`);
+  const svR = defaultSave(); const rb = simulate(makeLevel(0), svR, 'simple', 5); const res = applyResult(svR, rb);
+  ok(res.won && svR.progress === 1 && svR.medals >= 2, 'Sieg schaltet nächste Parzelle frei und gibt Medaillen');
+  const camp = simulateCampaign(LEVEL_COUNT);
+  out.push(`info Kampagnen-Bot erreicht Parzelle ${camp.reached}/${LEVEL_COUNT} (Farm-Runden ${camp.farmed}, Medaillen übrig ${camp.sv.medals})`);
+  ok(camp.reached >= 12, 'Kampagne mit Upgrades bis mindestens Parzelle 12 schaffbar');
+  const ens = defaultSave(); ens.progress = 12; spendMedals(ens);
+  const eb = simulate(makeEndless(), ens, 'smart', 4, 3000);
+  out.push(`info Endlos-Bot überlebt ${Math.round(eb.time)} s`);
+  ok(eb.over === -1 && eb.time > 60, 'Endlos-Modus endet irgendwann, aber nicht sofort');
+  return { fails, out };
+}
+
+if (typeof module !== 'undefined' && typeof document === 'undefined') module.exports = { selfTest, simulateCampaign, makeLevel, simulate, defaultSave };
+
+// =====================================================================
+//  DARSTELLUNG & EINGABE
+// =====================================================================
+if (typeof document !== 'undefined') (function () {
+  const cv = document.getElementById('c'), ctx = cv.getContext('2d'), backEl = document.getElementById('back');
+  const SAVE_KEY = 'gartenzwergkrieg_save';
+  let W = 0, H = 0, dpr = 1;
+  let screen = 'title', save = loadSave(), battle = null, result = null, paused = false, speed = 1, spellSel = null;
+  let levelSel = null, UI = [], parts = [], shake = 0, tNow = 0, scrollY = 0, scrollMax = 0, confirmReset = 0;
+  let banners = [], tut = null, hover = null, mouse = { x: -1, y: -1 }, layout = null, lastT = 0, acc = 0, portraitHint = 0;
+  const marchers = [];
+
+  function loadSave() {
+    let sv = defaultSave();
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (raw) {
+        const o = JSON.parse(raw);
+        if (o && typeof o === 'object') {
+          sv = Object.assign(sv, o);
+          if (!Array.isArray(sv.stars) || sv.stars.length !== LEVEL_COUNT) sv.stars = defaultSave().stars;
+          sv.progress = clamp(sv.progress | 0, 0, LEVEL_COUNT);
+          sv.medals = Math.max(0, sv.medals | 0);
+          if (!sv.upg || typeof sv.upg !== 'object') sv.upg = {};
+          if (!sv.seen || typeof sv.seen !== 'object') sv.seen = {};
+        }
+      }
+    } catch (e) {}
+    return sv;
+  }
+  function persist() {
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {}
+    if (typeof ArcadeCore !== 'undefined') ArcadeCore.saveScore('gartenzwergkrieg_best', totalStars());
+  }
+  const totalStars = () => save.stars.reduce((a, s) => a + popcount(s), 0);
+
+  // ---------- Audio ----------
+  const sfxLast = {};
+  function sfx(name, arg) {
+    if (typeof ArcadeCore === 'undefined') return;
+    const n = performance.now();
+    if (sfxLast[name] && n - sfxLast[name] < 70) return;
+    sfxLast[name] = n;
+    try { ArcadeCore[name](arg); } catch (e) {}
+  }
+  function tone(f, d, type, g) {
+    if (typeof ArcadeCore === 'undefined') return;
+    const n = performance.now(), key = 't' + type;
+    if (sfxLast[key] && n - sfxLast[key] < 50) return;
+    sfxLast[key] = n;
+    try { ArcadeCore.playTone(f, d, type, g); } catch (e) {}
+  }
+
+  // ---------- Grundformen ----------
+  function rr(x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+  }
+  function circ(x, y, r) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); }
+  function ell(x, y, rx, ry) { ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); }
+  function poly(pts) { ctx.beginPath(); ctx.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]); ctx.closePath(); ctx.fill(); }
+  function txt(s, x, y, size, col, align, weight, stroke) {
+    ctx.font = `${weight || 800} ${size}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+    ctx.textAlign = align || 'center'; ctx.textBaseline = 'middle';
+    if (stroke) { ctx.lineWidth = Math.max(2, size / 6); ctx.strokeStyle = stroke; ctx.lineJoin = 'round'; ctx.strokeText(s, x, y); }
+    ctx.fillStyle = col || '#fff'; ctx.fillText(s, x, y);
+  }
+  function wrap(s, maxW, size, weight) {
+    ctx.font = `${weight || 600} ${size}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+    const lines = [];
+    for (const para of String(s).split('\n')) {
+      let line = '';
+      for (const w of para.split(' ')) {
+        const t = line ? line + ' ' + w : w;
+        if (ctx.measureText(t).width > maxW && line) { lines.push(line); line = w; } else line = t;
+      }
+      lines.push(line);
+    }
+    return lines;
+  }
+  function para(s, x, y, maxW, size, col, align, weight) {
+    const lines = wrap(s, maxW, size, weight);
+    lines.forEach((l, i) => txt(l, x, y + i * size * 1.3, size, col, align || 'left', weight || 600));
+    return lines.length * size * 1.3;
+  }
+  function btn(x, y, w, h, label, fn, o) {
+    o = o || {};
+    const dis = !!o.disabled, hov = !dis && mouse.x >= x && mouse.x <= x + w && mouse.y >= y && mouse.y <= y + h;
+    ctx.fillStyle = 'rgba(0,0,0,.3)'; rr(x, y + 3, w, h, 12); ctx.fill();
+    ctx.fillStyle = dis ? '#6b6457' : (o.col || '#f2c84b'); if (hov) ctx.fillStyle = o.hcol || '#ffe07a';
+    rr(x, y, w, h, 12); ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 2; ctx.stroke();
+    txt(label, x + w / 2, y + h / 2 + 1, o.size || Math.min(18, h * 0.42), dis ? '#cfc8bb' : (o.tcol || '#2a1a08'));
+    if (!dis && fn) UI.push({ x, y, w, h, fn, down: o.down });
+  }
+  function panel(x, y, w, h) {
+    ctx.fillStyle = 'rgba(0,0,0,.35)'; rr(x + 4, y + 6, w, h, 18); ctx.fill();
+    ctx.fillStyle = '#f6ecd2'; rr(x, y, w, h, 18); ctx.fill();
+    ctx.strokeStyle = '#7a5428'; ctx.lineWidth = 4; ctx.stroke();
+  }
+  function starShape(x, y, r, on) {
+    ctx.fillStyle = on ? '#ffd23f' : 'rgba(0,0,0,.25)';
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rad = i % 2 ? r * 0.45 : r; ctx.lineTo(x + Math.cos(a) * rad, y + Math.sin(a) * rad); }
+    ctx.closePath(); ctx.fill();
+    if (on) { ctx.strokeStyle = '#b07a10'; ctx.lineWidth = 1.5; ctx.stroke(); }
+  }
+  function medalIcon(x, y, r) {
+    ctx.fillStyle = '#c0392b'; poly([x - r * 0.6, y - r * 1.6, x - r * 0.1, y - r * 1.6, x + r * 0.2, y - r * 0.5, x - r * 0.4, y - r * 0.5]);
+    ctx.fillStyle = '#2e6fb7'; poly([x + r * 0.6, y - r * 1.6, x + r * 0.1, y - r * 1.6, x - r * 0.2, y - r * 0.5, x + r * 0.4, y - r * 0.5]);
+    ctx.fillStyle = '#e8b220'; circ(x, y, r); ctx.fillStyle = '#ffd96a'; circ(x, y, r * 0.65);
+  }
+  function compostIcon(x, y, r) {
+    ctx.fillStyle = '#5a3a1e'; ell(x, y + r * 0.2, r, r * 0.75);
+    ctx.fillStyle = '#7a5530'; ell(x - r * 0.3, y - r * 0.1, r * 0.45, r * 0.35);
+    ctx.fillStyle = '#5fae3a'; ell(x + r * 0.35, y - r * 0.45, r * 0.35, r * 0.2);
+  }
+
+  // ---------- Einheiten zeichnen ----------
+  function gnome(hat, coat, tool, swing, F, crown) {
+    const c = v => F ? '#fff' : v;
+    ctx.fillStyle = c('#4a3020'); ctx.fillRect(-7, -5, 6, 5); ctx.fillRect(1, -5, 7, 5);
+    ctx.fillStyle = c(coat); poly([-10, -5, 10, -5, 7, -23, -7, -23]);
+    ctx.fillStyle = c('#2a2a2a'); ctx.fillRect(-9, -13, 18, 3);
+    ctx.fillStyle = c('#e8c040'); ctx.fillRect(-2, -13.5, 4, 4);
+    ctx.fillStyle = c('#f2c6a0'); circ(1, -26, 6);
+    ctx.fillStyle = c('#f6f6f6'); ctx.beginPath(); ctx.moveTo(-5, -25); ctx.quadraticCurveTo(-4, -12, 1, -11); ctx.quadraticCurveTo(7, -14, 7, -25); ctx.quadraticCurveTo(1, -21, -5, -25); ctx.fill();
+    ctx.fillStyle = c('#e07a6a'); circ(4.5, -25.5, 2.3);
+    ctx.fillStyle = '#222'; circ(3, -28.5, 1);
+    ctx.fillStyle = c(hat); ctx.beginPath(); ctx.moveTo(-7.5, -28); ctx.quadraticCurveTo(-3, -40, -7, -49); ctx.quadraticCurveTo(4, -41, 8.5, -28); ctx.closePath(); ctx.fill();
+    if (crown) { ctx.fillStyle = c('#ffd23f'); poly([-7, -29, 8, -29, 9, -36, 5, -32, 1, -38, -3, -32, -7, -36]); }
+    const sw = swing > 0 ? Math.sin(swing / 0.25 * Math.PI) : 0;
+    ctx.save(); ctx.translate(7, -15);
+    if (tool === 'schaufel') {
+      ctx.rotate(-0.4 + sw * 1.6);
+      ctx.fillStyle = c('#8a5a32'); ctx.fillRect(-1, -20, 2.5, 22);
+      ctx.fillStyle = c('#9aa3ad'); poly([-4, -20, 5, -20, 4, -29, 0.5, -32, -3, -29]);
+    } else if (tool === 'schleuder') {
+      ctx.rotate(-0.2 - sw * 0.6);
+      ctx.strokeStyle = c('#7a4a22'); ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(0, 2); ctx.lineTo(3, -8); ctx.lineTo(0, -15); ctx.moveTo(3, -8); ctx.lineTo(8, -14); ctx.stroke();
+      ctx.strokeStyle = c('#c33'); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, -15); ctx.lineTo(-4 - sw * 4, -10); ctx.lineTo(8, -14); ctx.stroke();
+    } else if (tool === 'kanne') {
+      ctx.rotate(sw * 0.7);
+      ctx.fillStyle = c('#3f9b4f'); rr(-2, -10, 12, 10, 2); ctx.fill();
+      ctx.strokeStyle = c('#3f9b4f'); ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(9, -6); ctx.lineTo(17, -12); ctx.stroke();
+      ctx.beginPath(); ctx.arc(4, -10, 4, Math.PI, 0); ctx.stroke();
+    } else if (tool === 'schlauch') {
+      ctx.strokeStyle = c('#2f8f3a'); ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(-14, -4, 6, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-8, -4); ctx.quadraticCurveTo(0, 4, 6, -4); ctx.stroke();
+      ctx.fillStyle = c('#f0c030'); ctx.fillRect(5, -7, 8, 4);
+    } else if (tool === 'zepter') {
+      ctx.rotate(-0.3 + sw * 1.4);
+      ctx.fillStyle = c('#c8a040'); ctx.fillRect(-1.5, -28, 3, 30);
+      ctx.fillStyle = c('#ffd23f'); circ(0, -30, 5);
+    } else if (tool === 'harke') {
+      ctx.rotate(-0.4 + sw * 1.5);
+      ctx.fillStyle = c('#8a5a32'); ctx.fillRect(-1, -26, 2.5, 28);
+      ctx.fillStyle = c('#777'); ctx.fillRect(-6, -28, 13, 3);
+      for (let i = -5; i <= 6; i += 3) ctx.fillRect(i, -28, 1.5, -5);
+    }
+    ctx.restore();
+  }
+  function flamingo(F, swing, sc, crown) {
+    const c = v => F ? '#fff' : v;
+    ctx.save(); ctx.scale(sc, sc);
+    ctx.strokeStyle = c('#e86f9a'); ctx.lineWidth = 2;
+    const sw = swing > 0 ? Math.sin(swing / 0.25 * Math.PI) : 0;
+    ctx.beginPath(); ctx.moveTo(-2, 0); ctx.lineTo(-1, -22); ctx.moveTo(3, 0); ctx.lineTo(2, -12); ctx.lineTo(-1, -18); ctx.stroke();
+    ctx.fillStyle = c('#ff8fb4'); ell(-2, -28, 13, 8);
+    ctx.fillStyle = c('#f26b9b'); ell(-6, -29, 7, 5);
+    ctx.strokeStyle = c('#ff8fb4'); ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(8, -30);
+    ctx.quadraticCurveTo(16 + sw * 6, -40, 6 + sw * 8, -46); ctx.quadraticCurveTo(0, -52, 7 + sw * 8, -58); ctx.stroke();
+    ctx.fillStyle = c('#ff8fb4'); circ(8 + sw * 8, -58, 4.5);
+    ctx.fillStyle = c('#222'); poly([11 + sw * 8, -60, 18 + sw * 10, -55, 12 + sw * 8, -55]);
+    ctx.fillStyle = c('#fff'); poly([11 + sw * 8, -60, 15 + sw * 9, -58, 12 + sw * 8, -57]);
+    ctx.fillStyle = '#222'; circ(8 + sw * 8, -59, 1);
+    if (crown) { ctx.fillStyle = c('#ffd23f'); poly([3 + sw * 8, -62, 13 + sw * 8, -62, 14 + sw * 8, -68, 10 + sw * 8, -65, 8 + sw * 8, -70, 6 + sw * 8, -65, 2 + sw * 8, -68]); }
+    ctx.restore();
+  }
+  function frog(F, swing, light, sc, crown) {
+    const c = v => F ? '#fff' : v;
+    ctx.save(); ctx.scale(sc, sc);
+    const sq = swing > 0 ? Math.sin(swing / 0.25 * Math.PI) * 2 : 0;
+    ctx.fillStyle = c(light ? '#8fd45a' : '#3fa64a'); ell(0, -9 + sq * 0.5, 12, 9 - sq * 0.4);
+    ctx.fillStyle = c(light ? '#6cb83a' : '#2f8a3a'); ell(-8, -3, 6, 3); ell(7, -3, 6, 3);
+    ctx.fillStyle = c('#d8f0a0'); ell(3, -6, 7, 4);
+    ctx.fillStyle = c(light ? '#8fd45a' : '#3fa64a'); circ(-3, -17, 4); circ(6, -17, 4);
+    ctx.fillStyle = '#fff'; circ(-3, -18, 2.6); circ(6, -18, 2.6);
+    ctx.fillStyle = '#111'; circ(-2, -18, 1.3); circ(7, -18, 1.3);
+    if (light) { ctx.fillStyle = c('#4c8a2a'); ell(-4, -10, 2, 1.2); ell(-7, -6, 1.6, 1); }
+    ctx.strokeStyle = '#1d5a22'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(5, -11, 5, 0.2, 1.2); ctx.stroke();
+    if (crown) { ctx.fillStyle = c('#ffd23f'); poly([-5, -20, 9, -20, 10, -27, 6, -23, 2, -29, -2, -23, -6, -27]); }
+    ctx.restore();
+  }
+  function duck(F, swing) {
+    const c = v => F ? '#fff' : v;
+    const sw = swing > 0 ? Math.sin(swing / 0.25 * Math.PI) : 0;
+    ctx.fillStyle = c('#8f949a'); ell(-2, -14, 18, 12);
+    ctx.fillStyle = c('#7a8086'); ell(-6, -15, 9, 6);
+    ctx.fillStyle = c('#8f949a'); circ(12, -30 + sw * 4, 8);
+    ctx.fillStyle = c('#e8a030'); poly([18, -31 + sw * 4, 28, -28 + sw * 5, 18, -26 + sw * 4]);
+    ctx.fillStyle = '#222'; circ(14, -32 + sw * 4, 1.4);
+    ctx.strokeStyle = 'rgba(0,0,0,.3)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-10, -20); ctx.lineTo(-6, -14); ctx.lineTo(-9, -8); ctx.stroke();
+    ctx.fillStyle = c('#6b7076'); ctx.fillRect(-18, -3, 32, 3);
+  }
+  function windspiel(F) {
+    const c = v => F ? '#fff' : v;
+    ctx.fillStyle = c('#8a5a32'); ctx.fillRect(-1.5, -38, 3, 38);
+    ctx.save(); ctx.translate(0, -40); ctx.rotate(tNow * 6);
+    const cols = ['#e74c3c', '#f1c40f', '#3498db', '#2ecc71'];
+    for (let i = 0; i < 4; i++) { ctx.rotate(Math.PI / 2); ctx.fillStyle = c(cols[i]); poly([0, 0, 12, -2, 7, 7]); }
+    ctx.restore();
+    ctx.fillStyle = c('#ddd'); circ(0, -40, 2);
+  }
+  function mower(F, swing, sc) {
+    const c = v => F ? '#fff' : v;
+    ctx.save(); ctx.scale(sc || 1, sc || 1);
+    ctx.fillStyle = c('#d23a2a'); rr(-20, -18, 38, 14, 4); ctx.fill();
+    ctx.fillStyle = c('#a82a1e'); ctx.fillRect(-20, -8, 38, 3);
+    ctx.fillStyle = c('#333'); circ(-13, -3, 5); circ(12, -3, 5);
+    ctx.fillStyle = c('#aaa'); circ(-13, -3, 2); circ(12, -3, 2);
+    ctx.strokeStyle = c('#555'); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-20, -16); ctx.lineTo(-28, -30); ctx.stroke();
+    ctx.fillStyle = 'rgba(120,200,90,.8)';
+    if (swing > 0) for (let i = 0; i < 4; i++) ctx.fillRect(18 + i * 3, -4 - (tNow * 40 + i * 7) % 10, 2, 3);
+    ctx.save(); ctx.translate(-2, -14); ctx.scale(0.8, 0.8); gnome('#d23a2a', '#3b6fb6', null, 0, F); ctx.restore();
+    ctx.restore();
+  }
+  function hedgehog(F, swing) {
+    const c = v => F ? '#fff' : v;
+    ctx.fillStyle = c('#5a3d26');
+    for (let i = 0; i < 9; i++) { const a = Math.PI + i * Math.PI / 8; poly([Math.cos(a) * 13, -9 + Math.sin(a) * 10, Math.cos(a + 0.2) * 21, -9 + Math.sin(a + 0.2) * 17, Math.cos(a + 0.4) * 13, -9 + Math.sin(a + 0.4) * 10]); }
+    ctx.fillStyle = c('#7a5636'); ell(0, -9, 15, 9);
+    ctx.fillStyle = c('#d9b48a'); ell(14, -7, 6, 5);
+    ctx.fillStyle = '#111'; circ(19, -8, 1.8); circ(13, -9, 1.1);
+    ctx.save(); ctx.translate(-3, -16); ctx.scale(0.75, 0.75); gnome('#d23a2a', '#c4762a', 'harke', swing, F); ctx.restore();
+  }
+  function mole(F, swing) {
+    const c = v => F ? '#fff' : v;
+    const sw = swing > 0 ? Math.sin(swing / 0.25 * Math.PI) : 0;
+    ctx.fillStyle = c('#3a3230'); ell(0, -11, 13, 11);
+    ctx.fillStyle = c('#f0a0a8'); ell(13 + sw * 3, -9, 4, 3); ell(8 + sw * 5, -3, 5, 2.5);
+    ctx.fillStyle = c('#f2c82a'); ctx.beginPath(); ctx.arc(0, -17, 9, Math.PI, 0); ctx.fill();
+    ctx.fillStyle = c('#fff8b0'); circ(4, -22, 2.5);
+    ctx.fillStyle = '#111'; circ(8, -13, 1);
+  }
+  function lion(F, swing) {
+    const c = v => F ? '#fff' : v;
+    const sw = swing > 0 ? Math.sin(swing / 0.25 * Math.PI) : 0;
+    ctx.fillStyle = c('#7d8185'); ctx.fillRect(-30, -40, 60, 40);
+    ctx.fillStyle = c('#a3a7ab'); ell(-4, -48, 26, 14);
+    ctx.fillStyle = c('#a3a7ab'); ctx.fillRect(-26, -48, 8, 8); ctx.fillRect(12, -48, 8, 8);
+    ctx.fillStyle = c('#8d9195'); circ(22 + sw * 6, -66, 17);
+    ctx.fillStyle = c('#b6babe'); circ(26 + sw * 6, -64, 11);
+    ctx.fillStyle = '#333'; circ(30 + sw * 6, -68, 2); ctx.fillRect(28 + sw * 6, -58, 8, 2);
+    ctx.strokeStyle = c('#8d9195'); ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(-28, -50); ctx.quadraticCurveTo(-44, -60, -38, -72); ctx.stroke();
+    ctx.strokeStyle = 'rgba(0,0,0,.3)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-20, -30); ctx.lineTo(-12, -22); ctx.lineTo(-16, -12); ctx.stroke();
+    ctx.fillStyle = c('#ffd23f'); poly([12 + sw * 6, -80, 32 + sw * 6, -80, 34 + sw * 6, -90, 27 + sw * 6, -85, 22 + sw * 6, -94, 17 + sw * 6, -85, 10 + sw * 6, -90]);
+  }
+  function fountain(F, swing) {
+    const c = v => F ? '#fff' : v;
+    ctx.fillStyle = c('#a9a49a'); rr(-34, -22, 68, 22, 6); ctx.fill();
+    ctx.fillStyle = c('#5fb4e0'); ell(0, -20, 30, 5);
+    ctx.fillStyle = c('#c9c4b8'); ctx.fillRect(-8, -60, 16, 40);
+    ctx.fillStyle = c('#d8d3c7'); circ(0, -68, 10);
+    ctx.fillStyle = c('#eee'); ell(0, -62, 8, 6);
+    ctx.strokeStyle = c('#c8a040'); ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(14, -30); ctx.lineTo(14, -96); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(6, -96); ctx.lineTo(6, -88); ctx.lineTo(22, -88); ctx.lineTo(22, -96); ctx.moveTo(14, -88); ctx.lineTo(14, -100); ctx.stroke();
+    ctx.fillStyle = 'rgba(120,200,255,.7)';
+    for (let i = 0; i < 6; i++) { const ph = (tNow * 1.5 + i / 6) % 1; circ(-20 + ph * 10 - i, -20 - Math.sin(ph * Math.PI) * 30, 2.2); circ(20 - ph * 10 + i, -20 - Math.sin(ph * Math.PI) * 30, 2.2); }
+    if (swing > 0) { ctx.fillStyle = 'rgba(120,200,255,.5)'; circ(30, -40, 6 + swing * 20); }
+  }
+  // key → zeichnet Figur in lokalen Koordinaten (Füße bei 0,0, Blick nach rechts)
+  function drawBody(key, F, swing, extra) {
+    switch (key) {
+      case 'schaufel': gnome('#d23a2a', '#3b6fb6', 'schaufel', swing, F); break;
+      case 'schleuder': gnome('#d23a2a', '#4f9a45', 'schleuder', swing, F); break;
+      case 'heiler': gnome('#d23a2a', '#e0e0e0', 'kanne', swing, F); break;
+      case 'maeher': mower(F, swing); break;
+      case 'igel': hedgehog(F, swing); break;
+      case 'maulwurf': mole(F, swing); break;
+      case 'schlauch': gnome('#d23a2a', '#e59a2a', 'schlauch', swing, F); break;
+      case 'held': ctx.save(); ctx.scale(1.3, 1.3); gnome('#b01818', '#6a3fa0', 'schaufel', swing, F, true); ctx.restore(); break;
+      case 'flamingo': flamingo(F, swing, 1); break;
+      case 'frosch': frog(F, swing, false, 1); break;
+      case 'huepfer': frog(F, swing, true, 1); break;
+      case 'rzwerg': gnome('#7b3fa0', '#555c66', 'schaufel', swing, F); break;
+      case 'rschleuder': gnome('#7b3fa0', '#6a6f3a', 'schleuder', swing, F); break;
+      case 'ente': duck(F, swing); break;
+      case 'windspiel': windspiel(F); break;
+      case 'b_flamingo': flamingo(F, swing, 2.1, true); break;
+      case 'b_frosch': frog(F, swing, false, 2.6, true); break;
+      case 'b_loewe': lion(F, swing); break;
+      case 'b_brunnen': fountain(F, swing); break;
+      case 'b_koenig': ctx.save(); ctx.scale(2.3, 2.3); gnome('#5a2a80', '#2a2a3a', 'zepter', swing, F, true); ctx.restore(); break;
+    }
+  }
+  const BODY_H = { maeher: 44, igel: 40, maulwurf: 28, flamingo: 64, frosch: 26, huepfer: 26, ente: 40, windspiel: 52, held: 66, b_flamingo: 140, b_frosch: 76, b_loewe: 96, b_brunnen: 104, b_koenig: 118 };
+  function drawSpellIcon(k, x, y, s) {
+    ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+    if (k === 'sprenger') {
+      ctx.fillStyle = '#555'; ctx.fillRect(-2, -4, 4, 14); ctx.fillStyle = '#f0c030'; ctx.fillRect(-9, -7, 18, 4);
+      ctx.fillStyle = '#7cc8f0'; for (let i = 0; i < 7; i++) { const a = -Math.PI + i * Math.PI / 6; circ(Math.cos(a) * 14, -6 + Math.sin(a) * 10, 2); }
+    } else if (k === 'korn') {
+      ctx.fillStyle = '#d6c08a'; rr(-9, -12, 18, 22, 3); ctx.fill(); ctx.fillStyle = '#c0392b'; ctx.fillRect(-9, -4, 18, 5);
+      ctx.fillStyle = '#3d7fd8'; for (let i = 0; i < 6; i++) circ(-10 + i * 4, 13 + (i % 2) * 2, 1.8);
+    } else {
+      ctx.fillStyle = '#e67e22'; rr(-12, -8, 16, 12, 3); ctx.fill(); ctx.fillStyle = '#555'; ctx.fillRect(4, -4, 12, 4);
+      ctx.fillStyle = '#c0392b'; ell(18, 6, 4, 2.5); ctx.fillStyle = '#d4a017'; ell(14, 10, 3.5, 2);
+    }
+    ctx.restore();
+  }
+
+  // ---------- Partikel ----------
+  function addP(o) { if (parts.length < 600) parts.push(Object.assign({ vx: 0, vy: 0, g: 400, life: 0.8, max: 0.8, size: 3, col: '#fff', kind: 'dot', rot: 0, vr: 0 }, o)); }
+  function burst(x, y, n, cols, spd, o) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, v = spd * (0.4 + Math.random() * 0.8);
+      addP(Object.assign({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - spd * 0.5, col: cols[i % cols.length], size: 2 + Math.random() * 3, life: 0.5 + Math.random() * 0.6, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 20 }, o || {}));
+    }
+  }
+  function floatText(x, y, s, col, size) { addP({ x, y, vy: -45, g: 0, life: 0.9, max: 0.9, kind: 'text', s, col, size: size || 13 }); }
+  const SHARD_COLS = {
+    schaufel: ['#d23a2a', '#3b6fb6', '#f6f6f6', '#f2c6a0'], schleuder: ['#d23a2a', '#4f9a45', '#f6f6f6'], heiler: ['#d23a2a', '#e0e0e0', '#3f9b4f'],
+    maeher: ['#d23a2a', '#333', '#aaa'], igel: ['#5a3d26', '#7a5636', '#d23a2a'], maulwurf: ['#3a3230', '#f2c82a'], schlauch: ['#d23a2a', '#e59a2a', '#2f8f3a'],
+    held: ['#b01818', '#6a3fa0', '#ffd23f', '#f6f6f6'], flamingo: ['#ff8fb4', '#f26b9b', '#fff'], frosch: ['#3fa64a', '#d8f0a0'], huepfer: ['#8fd45a', '#6cb83a'],
+    rzwerg: ['#7b3fa0', '#555c66', '#f6f6f6'], rschleuder: ['#7b3fa0', '#6a6f3a', '#f6f6f6'], ente: ['#8f949a', '#7a8086', '#e8a030'], windspiel: ['#e74c3c', '#f1c40f', '#3498db', '#2ecc71'],
+    b_flamingo: ['#ff8fb4', '#f26b9b', '#ffd23f'], b_frosch: ['#3fa64a', '#ffd23f'], b_loewe: ['#8d9195', '#a3a7ab'], b_brunnen: ['#a9a49a', '#5fb4e0'], b_koenig: ['#5a2a80', '#ffd23f', '#f6f6f6']
+  };
+  function handleEvents(b) {
+    for (const e of b.events) {
+      switch (e.type) {
+        case 'dmg':
+          if (e.v >= 1) floatText(e.x + (Math.random() - 0.5) * 10, e.y, Math.round(e.v) + (e.crit ? '!' : ''), e.crit ? '#ffb020' : e.weak ? '#bbb' : (e.side === 1 ? '#ff6b6b' : '#fff'), e.crit ? 16 : 12);
+          break;
+        case 'hit':
+          burst(e.x, e.y, e.big ? 10 : 5, ['#fff6c8', '#c9a66b', '#ddd'], e.big ? 140 : 90, { life: 0.35 });
+          if (e.big) shake = Math.max(shake, 3);
+          sfx('hit'); break;
+        case 'die': {
+          const big = e.boss || e.key === 'maeher' || e.key === 'ente';
+          burst(e.x, e.y - 18, e.boss ? 50 : big ? 22 : 14, SHARD_COLS[e.key] || ['#fff'], e.boss ? 260 : 170, { kind: 'shard', g: 620, life: 1.1 });
+          burst(e.x, e.y - 4, 6, ['rgba(120,90,60,.6)'], 60, { g: -20, size: 7, life: 0.7 });
+          if (e.boss) { shake = 16; sfx('explosion'); banner('Boss besiegt!', '#ffd23f'); }
+          else { sfx('pop', e.side === 1 ? 0.7 : 1.3); if (big) { shake = Math.max(shake, 6); sfx('explosion'); } }
+          break;
+        }
+        case 'shoot':
+          if (e.kind === 'stein') tone(700, 0.05, 'triangle', 0.05);
+          else if (e.kind === 'spucke' || e.kind === 'welle') tone(260, 0.08, 'sine', 0.07);
+          else tone(160, 0.12, 'square', 0.06);
+          break;
+        case 'impact':
+          if (e.kind === 'kanone' || e.kind === 'welle' || e.aoe) burst(e.x, e.y, e.aoe ? 16 : 8, ['#7cc8f0', '#bfe6ff', '#fff'], 120, { life: 0.5 });
+          else burst(e.x, e.y, 4, e.kind === 'spucke' ? ['#9be05a', '#5fae3a'] : ['#999', '#777'], 70, { life: 0.3 });
+          if (e.aoe) shake = Math.max(shake, 3);
+          break;
+        case 'spray':
+          for (let i = 0; i < 12; i++) { const f = i / 12; addP({ x: e.x1 + (e.x2 - e.x1) * f, y: e.y - Math.sin(f * Math.PI) * 18, vx: (Math.random() - 0.5) * 40, vy: -20 - Math.random() * 30, col: i % 2 ? '#7cc8f0' : '#d8f2ff', size: 2.5, life: 0.4 }); }
+          tone(900, 0.06, 'sine', 0.03); break;
+        case 'heal':
+          for (let i = 0; i < 4; i++) addP({ x: e.x + (Math.random() - 0.5) * 16, y: e.y, vy: -30 - Math.random() * 20, g: 0, kind: 'plus', col: '#5fe06a', size: 4, life: 0.8 });
+          tone(1200, 0.06, 'sine', 0.03); break;
+        case 'shedhit':
+          burst(e.x - e.side * SHED_HALF, GROUND_Y - 30 - Math.random() * 30, 4, ['#8a5a32', '#c49a6c'], 120, { kind: 'shard', g: 500 });
+          if (e.side === -1) shake = Math.max(shake, 3);
+          sfx('hit'); break;
+        case 'surface':
+          burst(e.x, GROUND_Y - 4, 20, ['#6b4a2a', '#8a6a42', '#4a3020'], 200, { kind: 'shard', g: 600 });
+          shake = Math.max(shake, 5); sfx('explosion'); break;
+        case 'jump': sfx('jump'); break;
+        case 'charge': floatText(e.x, GROUND_Y - 60, 'Stachelangriff!', '#ffb020', 13); sfx('hit'); break;
+        case 'boss': banner('BOSS: ' + e.name, '#ff6b6b'); shake = 12; sfx('explosion'); tone(90, 0.6, 'sawtooth', 0.12); break;
+        case 'surge': banner('Der Nachbar holt Verstärkung!', '#ffb36b'); tone(330, 0.2, 'square', 0.06); break;
+        case 'summon': burst(e.x, GROUND_Y - 10, 10, ['#9be05a', '#7b3fa0'], 120); break;
+        case 'deploy':
+          burst(e.x, GROUND_Y - 2, 8, ['rgba(160,130,90,.8)', 'rgba(200,180,140,.8)'], 70, { g: -10, size: 5, life: 0.5 });
+          sfx('pop', 1.1); break;
+        case 'shout':
+          banner('KAMPFSCHREI! +40 % Schaden', '#ffd23f'); sfx('powerup'); shake = Math.max(shake, 4);
+          addP({ x: e.x, y: GROUND_Y - 40, kind: 'ring', col: '#ffd23f', size: 10, g: 0, life: 0.7, max: 0.7 }); break;
+        case 'spell':
+          sfx('powerup');
+          if (e.key === 'blaeser') { for (let i = 0; i < 40; i++) addP({ x: e.x - 170 + Math.random() * 40, y: GROUND_Y - 10 - Math.random() * 60, vx: 300 + Math.random() * 200, vy: -40 + Math.random() * 40, g: 60, kind: 'leaf', col: ['#d35400', '#e6a817', '#a04000', '#c0392b'][i % 4], size: 4, life: 1, rot: Math.random() * 6, vr: 8 }); shake = 8; }
+          else addP({ x: e.x, y: GROUND_Y - 10, kind: 'ring', col: e.key === 'korn' ? '#8ee05a' : '#7cc8f0', size: 20, g: 0, life: 0.6, max: 0.6 });
+          break;
+        case 'end': break;
+      }
+    }
+    b.events.length = 0;
+  }
+  function banner(s, col) { banners.push({ s, col, t: 2.4 }); if (banners.length > 3) banners.shift(); }
+
+  // ---------- Layout ----------
+  function resize() {
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+    W = window.innerWidth; H = window.innerHeight;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  function battleCards(b) {
+    const c = b.avail.units.map((k, i) => ({ type: 'unit', key: k, hot: String(i + 1) }));
+    if (b.avail.hero) c.push({ type: 'hero', key: 'held', hot: 'H' });
+    b.avail.spells.forEach((k, i) => c.push({ type: 'spell', key: k, hot: 'QWE'[i] }));
+    return c;
+  }
+  function computeLayout(b) {
+    const cards = battleCards(b), n = cards.length;
+    const cols = Math.max(1, Math.min(n, Math.floor((W - 12) / 62)));
+    const rows = Math.ceil(n / cols);
+    const cw = Math.min(96, (W - 12) / cols - 6), ch = Math.min(84, Math.max(56, cw));
+    const barH = rows * (ch + 6) + 30 + 6;
+    const hudH = H < 420 ? 40 : 48;
+    const avail = H - barH - hudH;
+    const s = Math.min(W / WORLD_W, avail / 215);
+    return { cards, cols, rows, cw, ch, barH, hudH, s, ox: (W - WORLD_W * s) / 2, oy: H - barH - 340 * s + 6 * s };
+  }
+
+  // ---------- Welt zeichnen ----------
+  function drawWorld(b, L) {
+    const lv = b.level, D = DISTRICTS[lv.d];
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#6fb6e6'); g.addColorStop(0.6, '#bfe3f5'); g.addColorStop(1, '#d9efe0');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.save();
+    const sx = (Math.random() - 0.5) * shake, sy = (Math.random() - 0.5) * shake;
+    ctx.translate(L.ox + sx, L.oy + sy); ctx.scale(L.s, L.s);
+    const left = -L.ox / L.s - 20, right = (W - L.ox) / L.s + 20;
+    // Sonne & Wolken
+    ctx.fillStyle = '#fff3b0'; circ(820, 40, 26); ctx.fillStyle = 'rgba(255,243,176,.3)'; circ(820, 40, 40);
+    ctx.fillStyle = 'rgba(255,255,255,.85)';
+    for (let i = 0; i < 5; i++) { const cx = ((i * 260 + tNow * (8 + i * 2)) % (right - left + 300)) + left - 150, cy = 40 + i * 22; ell(cx, cy, 34, 12); ell(cx + 22, cy - 6, 22, 11); ell(cx - 20, cy + 2, 18, 8); }
+    // Hintergrund: Lauben
+    const r = rng32(500 + lv.i);
+    for (let i = 0; i < 7; i++) {
+      const hx = 60 + i * 140 + r() * 40, hy = 214, hw = 50 + r() * 20, hh = 26 + r() * 10;
+      ctx.fillStyle = ['#c9a56b', '#a8c3d8', '#d8b7c9', '#c2d3a0'][i % 4]; ctx.fillRect(hx, hy - hh, hw, hh);
+      ctx.fillStyle = ['#8a3a2a', '#4a5a7a', '#6a4a6a'][i % 3]; poly([hx - 6, hy - hh, hx + hw + 6, hy - hh, hx + hw / 2, hy - hh - 18]);
+      ctx.fillStyle = '#6aa3c8'; ctx.fillRect(hx + 8, hy - hh + 8, 10, 8);
+    }
+    ctx.fillStyle = '#5c9a3e'; ctx.fillRect(left, 214, right - left, 20);
+    for (let x = Math.floor(left / 26) * 26; x < right; x += 26) { ctx.fillStyle = '#4f8a34'; ell(x, 216, 16, 10); }
+    // Zaun
+    ctx.fillStyle = '#f2ead8';
+    for (let x = Math.floor(left / 14) * 14; x < right; x += 14) poly([x, 250, x + 8, 250, x + 8, 228, x + 4, 224, x, 228]);
+    ctx.fillRect(left, 234, right - left, 3); ctx.fillRect(left, 244, right - left, 3);
+    // Rasen + Weg
+    ctx.fillStyle = '#69b046'; ctx.fillRect(left, 250, right - left, 200);
+    ctx.fillStyle = '#c9ab7a'; ctx.fillRect(left, 258, right - left, 26);
+    ctx.fillStyle = '#b8996a'; for (let x = Math.floor(left / 40) * 40; x < right; x += 40) ell(x + 13, 270 + (x % 3) * 3, 4, 2);
+    ctx.fillStyle = '#5c9e3c'; for (let x = Math.floor(left / 18) * 18; x < right; x += 18) poly([x, 300, x + 3, 290, x + 6, 300]);
+    // Gelände
+    for (const t of lv.terrain) {
+      if (t.type === 'teich') {
+        ctx.fillStyle = '#3d8ec4'; ell(t.x + t.w / 2, 273, t.w / 2 + 6, 17);
+        ctx.fillStyle = '#6ab8e6'; ell(t.x + t.w / 2, 271, t.w / 2 - 2, 12);
+        ctx.fillStyle = 'rgba(255,255,255,.5)'; ell(t.x + t.w / 2 + Math.sin(tNow * 2) * 8, 268, 10, 2);
+        ctx.fillStyle = '#3f9b4f'; ell(t.x + 12, 276, 7, 3); ell(t.x + t.w - 14, 270, 6, 2.5);
+      } else if (t.type === 'beet') {
+        ctx.fillStyle = '#6b4526'; rr(t.x, 260, t.w, 24, 6); ctx.fill();
+        ctx.strokeStyle = '#523519'; ctx.lineWidth = 1.5;
+        for (let y = 265; y < 282; y += 6) { ctx.beginPath(); ctx.moveTo(t.x + 4, y); ctx.lineTo(t.x + t.w - 4, y); ctx.stroke(); }
+        for (let x = t.x + 8; x < t.x + t.w - 4; x += 14) { ctx.fillStyle = '#4fa03a'; poly([x, 266, x - 4, 258, x + 1, 262, x + 4, 256]); ctx.fillStyle = (x / 14 | 0) % 2 ? '#e67e22' : '#c0392b'; circ(x, 268, 2.5); }
+      } else if (t.type === 'hecke') {
+        ctx.fillStyle = '#2f6e2a'; rr(t.x - 4, 236, t.w + 8, 30, 12); ctx.fill();
+        ctx.fillStyle = '#3d8a35'; for (let x = t.x; x < t.x + t.w; x += 12) circ(x + 6, 238 + (x % 7), 9);
+      }
+    }
+    drawShed(b.pShed, 1, D);
+    if (b.eShed) drawShed(b.eShed, -1, D);
+    else { ctx.fillStyle = '#6a4a2a'; ctx.fillRect(930, 190, 10, 90); ctx.fillRect(950, 190, 10, 90); txt('🚧', 945, 180, 22); }
+    // Spell-Flächen
+    for (const a of b.areas) {
+      const S = SPELLS[a.key];
+      ctx.globalAlpha = Math.min(1, a.t) * 0.35;
+      ctx.fillStyle = a.key === 'korn' ? '#8ee05a' : '#7cc8f0'; ell(a.x, 276, S.r, 14);
+      ctx.globalAlpha = 1;
+      if (a.key === 'sprenger') {
+        ctx.fillStyle = '#555'; ctx.fillRect(a.x - 2, 262, 4, 14); ctx.fillStyle = '#f0c030'; ctx.save(); ctx.translate(a.x, 262); ctx.rotate(tNow * 8); ctx.fillRect(-10, -2, 20, 4); ctx.restore();
+        if (Math.random() < 0.6) addP({ x: a.x, y: 260, vx: (Math.random() - 0.5) * S.r * 2, vy: -120 - Math.random() * 60, g: 400, col: '#a8dcff', size: 2, life: 0.7 });
+      } else {
+        ctx.fillStyle = '#3d7fd8'; const rr2 = rng32(a.x | 0);
+        for (let i = 0; i < 18; i++) circ(a.x + (rr2() - 0.5) * S.r * 1.8, 270 + rr2() * 14, 1.6);
+        if (Math.random() < 0.3) addP({ x: a.x + (Math.random() - 0.5) * S.r * 1.6, y: 270, vy: -20, g: -10, col: 'rgba(140,220,90,.5)', size: 6, life: 0.8 });
+      }
+    }
+    // Einheiten (nach Tiefe sortiert)
+    const us = b.units.slice().sort((a, c) => a.lane - c.lane);
+    for (const u of us) drawUnit(u, b);
+    // Projektile
+    for (const p of b.projs) {
+      const f = Math.min(1, p.t / p.dur), y = p.y0 + (GROUND_Y - 22 - p.y0) * f - Math.sin(f * Math.PI) * Math.min(60, Math.abs(p.tx - p.x0) * 0.25);
+      if (p.kind === 'stein') { ctx.fillStyle = '#7a7a7a'; circ(p.x, y, 3); }
+      else if (p.kind === 'spucke') { ctx.fillStyle = '#8fdc4a'; circ(p.x, y, p.aoe ? 7 : 3.5); }
+      else if (p.kind === 'welle') { ctx.fillStyle = 'rgba(120,200,255,.85)'; circ(p.x, y, 9); }
+      else { ctx.fillStyle = '#4a90d9'; circ(p.x, y, 5); ctx.fillStyle = '#bfe6ff'; circ(p.x - 1.5, y - 1.5, 2); }
+    }
+    // Partikel
+    drawParts();
+    // Zielvorschau Zauber
+    if (spellSel && mouse.y < H - L.barH && mouse.y > L.hudH) {
+      const wx = (mouse.x - L.ox) / L.s, S = SPELLS[spellSel];
+      ctx.strokeStyle = '#fff'; ctx.setLineDash([6, 5]); ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(wx, 276, S.r, 16, 0, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+    }
+    ctx.restore();
+  }
+  function drawShed(sh, side, D) {
+    const x = sh.x, y = GROUND_Y + 6, ratio = sh.hp / sh.max;
+    ctx.save(); ctx.translate(x + (sh.hitT > 0 ? (Math.random() - 0.5) * 4 : 0), y);
+    ctx.fillStyle = 'rgba(0,0,0,.2)'; ell(0, 0, 40, 6);
+    ctx.fillStyle = side === 1 ? '#8a5a32' : '#7d6a5a'; ctx.fillRect(-30, -64, 60, 64);
+    ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.lineWidth = 1.5;
+    for (let i = -22; i < 30; i += 10) { ctx.beginPath(); ctx.moveTo(i, -64); ctx.lineTo(i, 0); ctx.stroke(); }
+    ctx.fillStyle = side === 1 ? '#b8342a' : D.col; poly([-38, -62, 38, -62, 0, -94]);
+    ctx.fillStyle = '#4a2e16'; ctx.fillRect(-10 + side * 6, -36, 18, 36);
+    ctx.fillStyle = '#9fd3f0'; ctx.fillRect(-20 * side - 6, -52, 12, 10);
+    // Fahne
+    ctx.fillStyle = '#ddd'; ctx.fillRect(-1, -126, 2, 34);
+    const wave = Math.sin(tNow * 4) * 3;
+    ctx.fillStyle = side === 1 ? '#d23a2a' : (D.col);
+    poly([1 * side, -126, 22 * side, -120 + wave, 1 * side, -112]);
+    if (sh.turret) { ctx.fillStyle = '#4a6fa5'; rr(-12, -82, 24, 16, 4); ctx.fill(); ctx.fillStyle = '#333'; ctx.fillRect(side * 8, -78, side * 14, 5); }
+    if (ratio < 0.6) { ctx.strokeStyle = '#2a1a0a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-24, -50); ctx.lineTo(-14, -36); ctx.lineTo(-20, -22); ctx.stroke(); }
+    if (ratio < 0.3) { ctx.beginPath(); ctx.moveTo(20, -60); ctx.lineTo(12, -44); ctx.lineTo(22, -30); ctx.stroke(); if (Math.random() < 0.15) addP({ x: x + (Math.random() - 0.5) * 30, y: GROUND_Y - 90, vy: -30, g: -20, col: 'rgba(80,80,80,.5)', size: 8, life: 1.2 }); }
+    ctx.restore();
+    const bw = 70;
+    ctx.fillStyle = 'rgba(0,0,0,.5)'; rr(x - bw / 2 - 2, GROUND_Y - 150, bw + 4, 11, 4); ctx.fill();
+    ctx.fillStyle = side === 1 ? '#5fd35f' : '#ff6b6b'; rr(x - bw / 2, GROUND_Y - 148, bw * Math.max(0, ratio), 7, 3); ctx.fill();
+    txt(Math.ceil(sh.hp) + '', x, GROUND_Y - 160, 11, '#fff', 'center', 800, '#000');
+  }
+  function drawUnit(u, b) {
+    const y = GROUND_Y + u.lane;
+    const jy = u.jumpT > 0 ? -Math.sin((1 - u.jumpT / 0.6) * Math.PI) * 44 : 0;
+    const bob = u.moving ? -Math.abs(Math.sin(u.walkPh)) * 2.5 : 0;
+    if (u.tunnel) {
+      ctx.fillStyle = '#6b4a2a'; ell(u.x, y, 12, 5); ctx.fillStyle = '#8a6a42'; ell(u.x - 4, y - 2, 5, 3);
+      if (Math.random() < 0.3) addP({ x: u.x - u.side * 8, y: y - 2, vx: -u.side * 30, vy: -60, col: '#6b4a2a', size: 2.5, life: 0.4 });
+      return;
+    }
+    ctx.fillStyle = 'rgba(0,0,0,.22)'; ell(u.x, y + 1, u.d.boss ? 34 : 12, u.d.boss ? 6 : 3.5);
+    ctx.save(); ctx.translate(u.x, y + bob + jy);
+    if (u.side < 0) ctx.scale(-1, 1);
+    if (u.stun > 0) ctx.rotate(Math.sin(tNow * 20) * 0.08);
+    drawBody(u.key, u.flash > 0, u.swing);
+    ctx.restore();
+    const h = BODY_H[u.key] || 50;
+    if (u.stun > 0) for (let i = 0; i < 3; i++) { const a = tNow * 5 + i * 2.1; ctx.fillStyle = '#ffd23f'; circ(u.x + Math.cos(a) * 9, y - h - 6 + Math.sin(a) * 3, 2); }
+    if (u.side === 1 && b.p.shoutT > 0) { ctx.fillStyle = 'rgba(255,210,63,.25)'; ell(u.x, y - h / 2, 14, h / 2 + 4); }
+    if (u.poison > 0) { ctx.fillStyle = 'rgba(140,220,90,.35)'; ell(u.x, y - h / 2, 12, h / 2); }
+    if (u.hp < u.max && !u.d.boss) {
+      const bw = 22;
+      ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(u.x - bw / 2 - 1, y - h - 9, bw + 2, 5);
+      ctx.fillStyle = u.side === 1 ? '#5fd35f' : '#ff6b6b'; ctx.fillRect(u.x - bw / 2, y - h - 8, bw * Math.max(0, u.hp / u.max), 3);
+    }
+    if (u.key === 'held') txt('★', u.x, y - h - 14, 12, '#ffd23f', 'center', 900, '#000');
+  }
+  function drawParts() {
+    for (const p of parts) {
+      const a = clamp(p.life / p.max, 0, 1);
+      ctx.globalAlpha = a;
+      if (p.kind === 'text') txt(p.s, p.x, p.y, p.size, p.col, 'center', 900, 'rgba(0,0,0,.7)');
+      else if (p.kind === 'shard' || p.kind === 'leaf') { ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.fillStyle = p.col; poly([-p.size, -p.size * 0.5, p.size, -p.size * 0.2, 0, p.size * 0.7]); ctx.restore(); }
+      else if (p.kind === 'plus') { ctx.fillStyle = p.col; ctx.fillRect(p.x - p.size, p.y - 1.2, p.size * 2, 2.4); ctx.fillRect(p.x - 1.2, p.y - p.size, 2.4, p.size * 2); }
+      else if (p.kind === 'ring') { ctx.strokeStyle = p.col; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(p.x, p.y, p.size + (1 - a) * 90, (p.size + (1 - a) * 90) * 0.35, 0, 0, Math.PI * 2); ctx.stroke(); }
+      else { ctx.fillStyle = p.col; circ(p.x, p.y, p.size * (0.5 + a * 0.5)); }
+    }
+    ctx.globalAlpha = 1;
+  }
+  function updateParts(dt) {
+    for (const p of parts) { p.life -= dt; p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt; if (p.kind === 'shard' && p.y > GROUND_Y + 8) { p.y = GROUND_Y + 8; p.vy *= -0.3; p.vx *= 0.6; p.vr *= 0.5; } }
+    parts = parts.filter(p => p.life > 0);
+  }
+
+  // ---------- Kampf-HUD ----------
+  function cardState(b, c) {
+    if (c.type === 'unit') { const d = UNITS[c.key]; return { cost: d.cost, ok: canDeploy(b, c.key), cd: (b.p.cds[c.key] || 0) / d.cd, label: d.short }; }
+    if (c.type === 'hero') {
+      const h = heroUnit(b);
+      if (h) return { cost: 0, ok: canShout(b), cd: b.p.shoutCd / 25, label: 'Schrei', hero: true, alive: true };
+      return { cost: 0, ok: canHero(b), cd: b.p.heroCd / 35, label: 'Opa', hero: true };
+    }
+    const S = SPELLS[c.key];
+    return { cost: S.cost, ok: canSpell(b, c.key), cd: (b.p.spellCd[c.key] || 0) / spellCdOf(b.upg, c.key), label: S.short, sel: spellSel === c.key };
+  }
+  function useCard(b, c) {
+    if (b.over || paused) return;
+    if (c.type === 'unit') { if (!deploy(b, c.key)) failBeep(b, c); }
+    else if (c.type === 'hero') { if (heroUnit(b)) { if (!heroShout(b)) failBeep(); } else if (!deployHero(b)) failBeep(); }
+    else {
+      if (spellSel === c.key) { spellSel = null; return; }
+      if (!canSpell(b, c.key)) { failBeep(); return; }
+      spellSel = c.key;
+    }
+  }
+  function failBeep(b, c) { tone(140, 0.08, 'square', 0.05); if (b && c && c.type === 'unit' && b.p.compost < UNITS[c.key].cost) floatText((mouse.x - layout.ox) / layout.s, GROUND_Y - 120, 'Zu wenig Kompost', '#ffb36b', 14); }
+  function autoSpellX(b, k) {
+    if (k === 'sprenger') { let best = P_SHED + 100, bn = -1; for (const a of b.units) if (a.side === 1) { const n = b.units.filter(o => o.side === 1 && Math.abs(o.x - a.x) < 80 && o.hp < o.max).length; if (n > bn) { bn = n; best = a.x; } } return best; }
+    let best = null, bn = -1;
+    for (const f of b.units) if (f.side === -1 && !f.tunnel) { const n = b.units.filter(o => o.side === -1 && Math.abs(o.x - f.x) < 70).length; if (n > bn) { bn = n; best = f.x; } }
+    return best == null ? 600 : best;
+  }
+  function drawBattleHUD(b, L) {
+    // Kopfzeile
+    ctx.fillStyle = 'rgba(40,28,14,.82)'; ctx.fillRect(0, 0, W, L.hudH);
+    const bh = L.hudH - 10;
+    btn(6, 5, bh + 6, bh, 'II', () => { paused = true; }, { size: 16 });
+    btn(bh + 18, 5, bh + 14, bh, speed === 1 ? '1×' : '2×', () => { speed = speed === 1 ? 2 : 1; }, { size: 15, col: speed === 2 ? '#8fd45a' : '#f2c84b' });
+    btn(W - bh - 12, 5, bh + 6, bh, (typeof ArcadeCore !== 'undefined' && ArcadeCore.isMuted()) ? '🔇' : '🔊', () => { if (typeof ArcadeCore !== 'undefined') ArcadeCore.toggleMute(); }, { size: 16 });
+    const mm = Math.floor(b.time / 60), ss = Math.floor(b.time % 60);
+    const title = b.endless ? `Endlos · Welle ${Math.floor(b.time / 30) + 1}` : `${b.level.name} · ${b.level.owner}`;
+    txt(title, W / 2, L.hudH / 2 - (W < 520 ? 7 : 0), W < 520 ? 12 : 16, '#ffe9b0', 'center', 800);
+    txt(`${mm}:${String(ss).padStart(2, '0')}`, W < 520 ? W / 2 : W - bh - 30, W < 520 ? L.hudH / 2 + 9 : L.hudH / 2, W < 520 ? 11 : 15, '#fff', W < 520 ? 'center' : 'right', 700);
+    // Bossleiste
+    const boss = b.units.find(u => u.d.boss);
+    if (boss) {
+      const bw = Math.min(360, W - 40), bx = (W - bw) / 2, by = L.hudH + 8;
+      ctx.fillStyle = 'rgba(0,0,0,.6)'; rr(bx - 3, by - 3, bw + 6, 22, 6); ctx.fill();
+      ctx.fillStyle = '#c0392b'; rr(bx, by, bw * Math.max(0, boss.hp / boss.max), 16, 4); ctx.fill();
+      txt(boss.d.name, W / 2, by + 8, 12, '#fff', 'center', 800, '#000');
+    }
+    // Leiste unten
+    const top = H - L.barH;
+    ctx.fillStyle = '#4a3220'; ctx.fillRect(0, top, W, L.barH);
+    ctx.fillStyle = '#5e4129'; for (let y = top + 30; y < H; y += 16) ctx.fillRect(0, y, W, 2);
+    // Kompostbalken
+    const P = b.p, cbw = W - 24;
+    ctx.fillStyle = '#2a1a0c'; rr(12, top + 6, cbw, 18, 8); ctx.fill();
+    const cg = ctx.createLinearGradient(12, 0, 12 + cbw, 0); cg.addColorStop(0, '#6b8e23'); cg.addColorStop(1, '#a5c94a');
+    ctx.fillStyle = cg; rr(12, top + 6, cbw * P.compost / P.max, 18, 8); ctx.fill();
+    for (const k of PLAYER_UNITS) if (b.avail.units.includes(k)) { const xx = 12 + cbw * UNITS[k].cost / P.max; ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(xx, top + 6, 1.5, 18); }
+    compostIcon(24, top + 15, 7);
+    txt(`Kompost ${Math.floor(P.compost)} / ${P.max}  (+${(P.regen * (b.time > 360 ? 1.5 : 1)).toFixed(1)}/s)`, 38, top + 15.5, 12, '#fff', 'left', 800, 'rgba(0,0,0,.6)');
+    // Karten
+    hover = null;
+    const totalW = L.cols * (L.cw + 6) - 6, x0 = (W - totalW) / 2;
+    L.cards.forEach((c, i) => {
+      const col = i % L.cols, row = Math.floor(i / L.cols);
+      const x = x0 + col * (L.cw + 6), y = top + 30 + row * (L.ch + 6), w = L.cw, h = L.ch;
+      const st = cardState(b, c);
+      const hov = mouse.x >= x && mouse.x <= x + w && mouse.y >= y && mouse.y <= y + h;
+      if (hov) hover = c;
+      ctx.fillStyle = 'rgba(0,0,0,.35)'; rr(x, y + 3, w, h, 10); ctx.fill();
+      ctx.fillStyle = st.sel ? '#5a7a2a' : c.type === 'spell' ? '#2e4a6a' : c.type === 'hero' ? '#5a3a70' : '#7a5530';
+      rr(x, y, w, h, 10); ctx.fill();
+      ctx.strokeStyle = st.sel ? '#d6ff8a' : st.ok ? '#f2c84b' : 'rgba(0,0,0,.4)'; ctx.lineWidth = st.ok || st.sel ? 2.5 : 1.5; ctx.stroke();
+      ctx.save(); rr(x, y, w, h, 10); ctx.clip();
+      const sc = h / 80;
+      if (c.type === 'spell') drawSpellIcon(c.key, x + w / 2, y + h * 0.5, sc * 1.3);
+      else {
+        const bh2 = c.type === 'hero' ? 66 : (BODY_H[c.key] || 50), fs = Math.min(sc * 1.1, (h * 0.62) / bh2);
+        ctx.save(); ctx.translate(x + w / 2 - 2, y + h * 0.76); ctx.scale(fs, fs); drawBody(c.key, false, st.alive ? Math.max(0, Math.sin(tNow * 3)) * 0.25 : 0); ctx.restore();
+      }
+      if (!st.ok && !st.sel) { ctx.fillStyle = 'rgba(0,0,0,.42)'; ctx.fillRect(x, y, w, h); }
+      if (st.cd > 0) { ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(x, y, w, h * clamp(st.cd, 0, 1)); }
+      ctx.restore();
+      txt(st.label, x + w / 2, y + h - 9, Math.min(12, w / 6.2), '#fff', 'center', 800, 'rgba(0,0,0,.8)');
+      if (st.cost) { compostIcon(x + 10, y + 11, 5); txt(String(st.cost), x + 18, y + 11, 11, P.compost >= st.cost ? '#d6ff8a' : '#ff8a7a', 'left', 900, 'rgba(0,0,0,.8)'); }
+      if (W > 600) txt(c.hot, x + w - 8, y + 10, 10, 'rgba(255,255,255,.7)', 'center', 800);
+      UI.push({ x, y, w, h, fn: () => useCard(b, c), down: true });
+    });
+    // Tooltip (Maus)
+    if (hover && !touchMode) {
+      let name, desc;
+      if (hover.type === 'spell') { name = SPELLS[hover.key].name; desc = SPELLS[hover.key].desc + ` (Abklingzeit ${Math.round(spellCdOf(b.upg, hover.key))} s)`; }
+      else { const d = UNITS[hover.key]; name = d.name + (d.cls !== 'H' ? ' · ' + CLS_NAME[d.cls] : ''); desc = d.desc; }
+      const tw = 280, lines = wrap(desc, tw - 20, 12), th = 30 + lines.length * 16;
+      const tx = clamp(mouse.x - tw / 2, 6, W - tw - 6), ty = top - th - 8;
+      ctx.fillStyle = 'rgba(20,14,6,.92)'; rr(tx, ty, tw, th, 8); ctx.fill();
+      txt(name, tx + 10, ty + 14, 13, '#ffd23f', 'left', 800);
+      lines.forEach((l, i) => txt(l, tx + 10, ty + 32 + i * 16, 12, '#eee', 'left', 600));
+    }
+    // Banner & Hinweise
+    let by = L.hudH + (boss ? 40 : 14);
+    for (const bn of banners) {
+      ctx.globalAlpha = clamp(bn.t, 0, 1);
+      txt(bn.s, W / 2, by + 12, Math.min(22, W / 22), bn.col, 'center', 900, 'rgba(0,0,0,.75)');
+      by += 28; ctx.globalAlpha = 1;
+    }
+    if (tut && tut.text) {
+      const tw = Math.min(520, W - 24), lines = wrap(tut.text, tw - 28, 14), th = lines.length * 19 + 18;
+      const tx = (W - tw) / 2, ty = top - th - 12;
+      ctx.fillStyle = 'rgba(255,248,220,.95)'; rr(tx, ty, tw, th, 12); ctx.fill(); ctx.strokeStyle = '#7a5428'; ctx.lineWidth = 2; ctx.stroke();
+      lines.forEach((l, i) => txt(l, tx + 14, ty + 18 + i * 19, 14, '#3a2410', 'left', 700));
+    }
+    if (spellSel) txt('Tippe aufs Schlachtfeld, um ' + SPELLS[spellSel].name + ' zu wirken', W / 2, top - 14, 13, '#fff', 'center', 800, 'rgba(0,0,0,.8)');
+    if (portraitHint > 0 && H > W * 1.2) txt('Tipp: Handy quer halten für größere Ansicht', W / 2, L.hudH + 70, 13, '#fff', 'center', 700, 'rgba(0,0,0,.7)');
+  }
+
+  // ---------- Tutorial & Hinweise ----------
+  function setupHints(b) {
+    tut = null;
+    if (b.level.i === 0 && !b.endless && !save.seen.tut) {
+      const steps = [
+        { text: 'Dein Kompost füllt sich von selbst. Tippe unten auf den Schaufelzwerg (Taste 1), um ihn loszuschicken!', done: () => b.stats.deployed >= 1 },
+        { text: 'Gut! Schleuderzwerge (Taste 2) schießen aus der zweiten Reihe. Mische deine Truppe.', done: () => b.stats.deployed >= 3 },
+        { text: 'Schere-Stein-Papier: Nahkampf schlägt Fernkampf, Fernkampf schlägt Schwere, Schwere schlagen Nahkampf.', dur: 9 },
+        { text: 'Ziel: Zerstöre den Geräteschuppen des Nachbarn ganz rechts. Besiegte Gegner geben Kompost zurück.', dur: 9 }
+      ];
+      tut = { steps, i: 0, t: 0, text: steps[0].text };
+    }
+    const fresh = [];
+    for (const c of battleCards(b)) if (!save.seen['u_' + c.key] && !(b.level.i === 0 && (c.key === 'schaufel' || c.key === 'schleuder'))) {
+      save.seen['u_' + c.key] = 1;
+      const nm = c.type === 'spell' ? SPELLS[c.key].name : UNITS[c.key].name, ds = c.type === 'spell' ? SPELLS[c.key].desc : UNITS[c.key].desc;
+      fresh.push('Neu: ' + nm + ' – ' + ds + (c.type === 'spell' ? ' Karte antippen, dann aufs Feld tippen.' : c.type === 'hero' ? ' Ist er auf dem Feld, löst die Karte den Kampfschrei aus (Leertaste).' : ''));
+    }
+    if (b.level.terrain.length && !save.seen['t_' + b.level.terrain[0].type]) {
+      const t = b.level.terrain[0].type; save.seen['t_' + t] = 1;
+      fresh.push(`Gelände: ${TERRAIN[t].name} – ${TERRAIN[t].desc}.`);
+    }
+    if (fresh.length && !tut) tut = { steps: fresh.map(text => ({ text, dur: 8 })), i: 0, t: 0, text: fresh[0] };
+    persist();
+  }
+  function tickHints(b, dt) {
+    if (!tut) return;
+    tut.t += dt;
+    const st = tut.steps[tut.i];
+    if ((st.done && st.done()) || (st.dur && tut.t > st.dur)) {
+      tut.i++; tut.t = 0;
+      if (tut.i >= tut.steps.length) { if (b.level.i === 0) { save.seen.tut = 1; persist(); } tut = null; }
+      else tut.text = tut.steps[tut.i].text;
+    }
+  }
+
+  // ---------- Bildschirme ----------
+  function startBattle(level) {
+    battle = createBattle(level, save, { fx: true, seed: (Math.random() * 1e9) | 0 });
+    result = null; paused = false; spellSel = null; parts = []; banners = []; acc = 0;
+    layout = computeLayout(battle);
+    screen = 'battle';
+    setupHints(battle);
+    banner(level.endless ? 'Halte so lange durch wie möglich!' : `${level.district}: ${level.owner}`, '#fff');
+    if (level.boss) banner('Bossgarten! Achtung vor ' + UNITS[level.boss].name, '#ff9b6b');
+    portraitHint = 6;
+    sfx('powerup');
+  }
+  function finishBattle(b) {
+    result = applyResult(save, b);
+    result.time = b.time; result.stats = b.stats; result.shed = b.pShed.hp / b.pShed.max;
+    persist();
+    if (b.endless || result.won) sfx(result.won || result.record ? 'coin' : 'gameOver'); else sfx('gameOver');
+    if (result.won) for (let i = 0; i < 40; i++) addP({ x: E_SHED + (Math.random() - 0.5) * 60, y: GROUND_Y - 60, vx: (Math.random() - 0.5) * 300, vy: -200 - Math.random() * 200, g: 500, kind: 'shard', col: ['#8a5a32', '#c49a6c', '#ffd23f'][i % 3], size: 4, life: 1.5, rot: 0, vr: 10 });
+  }
+
+  function drawTitle() {
+    const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#5fb0e6'); g.addColorStop(0.65, '#c8ecf8'); g.addColorStop(0.66, '#69b046'); g.addColorStop(1, '#3f7f2a');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    const gy = H * 0.66;
+    ctx.fillStyle = '#f2ead8'; for (let x = 0; x < W; x += 16) poly([x, gy, x + 9, gy, x + 9, gy - 26, x + 4.5, gy - 31, x, gy - 26]);
+    ctx.fillRect(0, gy - 20, W, 3); ctx.fillRect(0, gy - 9, W, 3);
+    // marschierende Figuren
+    if (marchers.length < 8 && Math.random() < 0.02) { const pl = Math.random() < 0.5; marchers.push({ key: pl ? ['schaufel', 'schleuder', 'maeher', 'igel', 'heiler'][Math.random() * 5 | 0] : ['flamingo', 'frosch', 'ente', 'rzwerg'][Math.random() * 4 | 0], side: pl ? 1 : -1, x: pl ? -40 : W + 40, ph: 0 }); }
+    for (const m of marchers) {
+      m.x += m.side * 40 * dtFrame; m.ph += dtFrame * 10;
+      ctx.save(); ctx.translate(m.x, gy + 34 - Math.abs(Math.sin(m.ph)) * 3); const sc = clamp(H / 400, 1, 2); ctx.scale(sc * m.side, sc); drawBody(m.key, false, 0); ctx.restore();
+    }
+    for (let i = marchers.length - 1; i >= 0; i--) if (marchers[i].x < -60 || marchers[i].x > W + 60) marchers.splice(i, 1);
+    const ts = Math.min(64, W / 11);
+    txt('GARTENZWERGKRIEG', W / 2, H * 0.16, ts, '#ffd23f', 'center', 900, '#5a2a10');
+    txt('Die Schlacht um die Kleingartenkolonie', W / 2, H * 0.16 + ts * 0.85, Math.max(13, ts * 0.32), '#fff', 'center', 700, 'rgba(0,0,0,.6)');
+    ctx.save(); ctx.translate(W / 2, H * 0.16 + ts * 0.85 + 70 + Math.sin(tNow * 2) * 3); ctx.scale(1.6, 1.6); drawBody('held', false, Math.max(0, Math.sin(tNow * 2.5)) * 0.25); ctx.restore();
+    const bw = Math.min(280, W - 40), bx = (W - bw) / 2; let by = H * 0.16 + ts * 0.85 + 92;
+    const bh = H < 450 ? 38 : 48, gap = bh + 10;
+    const started = save.progress > 0 || totalStars() > 0;
+    btn(bx, by, bw, bh, started ? 'Weiterspielen' : 'Spiel starten', () => { screen = 'map'; sfx('pop'); }); by += gap;
+    btn(bx, by, bw, bh, save.progress >= 6 ? 'Endlos-Modus' : 'Endlos-Modus (ab Parzelle 7)', () => startBattle(makeEndless()), { disabled: save.progress < 6, col: '#8fd45a' }); by += gap;
+    btn(bx, by, bw / 2 - 5, bh, 'Anleitung', () => { screen = 'help'; scrollY = 0; }, { col: '#d8c9a8' });
+    btn(bx + bw / 2 + 5, by, bw / 2 - 5, bh, confirmReset > 0 ? 'Wirklich?' : 'Neues Spiel', () => {
+      if (confirmReset > 0) { save = defaultSave(); persist(); confirmReset = 0; banner('Neuer Spielstand', '#fff'); }
+      else confirmReset = 3;
+    }, { col: confirmReset > 0 ? '#ff8a7a' : '#d8c9a8', size: 15 });
+    by += gap;
+    if (started) txt(`★ ${totalStars()} / 90   ·   Medaillen ${save.medals}${save.endlessBest ? '   ·   Endlos-Rekord ' + fmtT(save.endlessBest) : ''}`, W / 2, Math.min(H - 16, by + 6), 13, '#fff', 'center', 700, 'rgba(0,0,0,.6)');
+    btn(W - 52, 8, 44, 40, (typeof ArcadeCore !== 'undefined' && ArcadeCore.isMuted()) ? '🔇' : '🔊', () => { if (typeof ArcadeCore !== 'undefined') ArcadeCore.toggleMute(); }, { size: 16 });
+  }
+  const fmtT = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+
+  function mapNodes() {
+    const top = 64, cols = W >= H * 1.1 ? 6 : (W >= 500 ? 5 : 4), rows = Math.ceil(LEVEL_COUNT / cols);
+    const cw = (W - 24) / cols, chh = (H - top - 12) / rows, r = clamp(Math.min(cw, chh) * 0.3, 14, 34);
+    const out = [];
+    for (let i = 0; i < LEVEL_COUNT; i++) {
+      const row = Math.floor(i / cols); let c = i % cols; if (row % 2) c = cols - 1 - c;
+      out.push({ x: 12 + cw * (c + 0.5), y: top + chh * (row + 0.5), r });
+    }
+    return out;
+  }
+  function drawMap() {
+    ctx.fillStyle = '#5f9e3f'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#579638'; for (let y = 0; y < H; y += 24) for (let x = (y / 24 % 2) * 12; x < W; x += 24) ctx.fillRect(x, y, 12, 12);
+    const nodes = mapNodes();
+    ctx.strokeStyle = '#d9c49a'; ctx.lineWidth = 10; ctx.lineCap = 'round'; ctx.beginPath();
+    nodes.forEach((n, i) => i ? ctx.lineTo(n.x, n.y) : ctx.moveTo(n.x, n.y)); ctx.stroke();
+    ctx.strokeStyle = '#c4ad80'; ctx.lineWidth = 2; ctx.setLineDash([4, 8]); ctx.stroke(); ctx.setLineDash([]);
+    nodes.forEach((n, i) => {
+      const L = makeLevelCached(i), D = DISTRICTS[L.d], open = i <= Math.min(save.progress, LEVEL_COUNT - 1), st = save.stars[i];
+      const s = n.r * (L.boss ? 1.25 : 1);
+      ctx.fillStyle = 'rgba(0,0,0,.25)'; rr(n.x - s + 3, n.y - s + 4, s * 2, s * 2, 6); ctx.fill();
+      ctx.fillStyle = open ? D.col : '#7d8a74'; rr(n.x - s, n.y - s, s * 2, s * 2, 6); ctx.fill();
+      ctx.strokeStyle = '#f2ead8'; ctx.lineWidth = 3; ctx.setLineDash([3, 3]); ctx.stroke(); ctx.setLineDash([]);
+      if (open && i === save.progress) { ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 3 + Math.sin(tNow * 5) * 1.5; rr(n.x - s - 4, n.y - s - 4, s * 2 + 8, s * 2 + 8, 8); ctx.stroke(); }
+      if (!open) { ctx.fillStyle = '#444'; rr(n.x - s * 0.3, n.y - s * 0.1, s * 0.6, s * 0.5, 3); ctx.fill(); ctx.strokeStyle = '#444'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(n.x, n.y - s * 0.1, s * 0.2, Math.PI, 0); ctx.stroke(); }
+      else if (L.boss) txt('👑', n.x, n.y - 2, s * 0.8);
+      else txt(String(i + 1), n.x, n.y, s * 0.75, '#fff', 'center', 900, 'rgba(0,0,0,.6)');
+      if (open) for (let k = 0; k < 3; k++) starShape(n.x + (k - 1) * s * 0.55, n.y + s + 7, s * 0.24, st & (1 << k));
+      if (open) UI.push({ x: n.x - s, y: n.y - s, w: s * 2, h: s * 2, fn: () => { levelSel = i; sfx('pop'); } });
+    });
+    // Kopfzeile
+    ctx.fillStyle = 'rgba(40,28,14,.85)'; ctx.fillRect(0, 0, W, 54);
+    medalIcon(W < 560 ? 108 : 120, 30, 9);
+    txt(String(save.medals), (W < 560 ? 108 : 120) + 16, 28, 16, '#ffd23f', 'left', 900);
+    if (W >= 560) txt(`★ ${totalStars()}/90`, 186, 28, 15, '#fff', 'left', 800);
+    const bw = W < 560 ? 76 : 110;
+    btn(W - bw - 8, 8, bw, 38, 'Werkstatt', () => { screen = 'workshop'; scrollY = 0; }, { size: W < 560 ? 12 : 15 });
+    btn(W - bw * 2 - 16, 8, bw, 38, 'Menü', () => { screen = 'title'; }, { col: '#d8c9a8', size: W < 560 ? 12 : 15 });
+    if (save.done) txt('🏆 Kolonie erobert!', W / 2, H - 14, 14, '#ffd23f', 'center', 900, '#000');
+    if (levelSel != null) drawLevelInfo(levelSel);
+  }
+  const lvlCache = {};
+  function makeLevelCached(i) { return lvlCache[i] || (lvlCache[i] = makeLevel(i)); }
+  function drawLevelInfo(i) {
+    const L = makeLevelCached(i), pw = Math.min(460, W - 20), ph = Math.min(H - 20, 360), px = (W - pw) / 2, py = (H - ph) / 2;
+    ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(0, 0, W, H);
+    UI.length = 0;
+    UI.push({ x: 0, y: 0, w: W, h: H, fn: () => { levelSel = null; } });
+    UI.push({ x: px, y: py, w: pw, h: ph, fn: () => {} });
+    panel(px, py, pw, ph);
+    const sm = ph < 330;
+    let y = py + 26;
+    txt(`${L.name} – ${L.owner}`, W / 2, y, Math.min(20, pw / 20), '#5a2a10', 'center', 900); y += 22;
+    txt(L.district + (L.boss ? ' · BOSSGARTEN' : ''), W / 2, y, 13, L.boss ? '#c0392b' : '#7a5428', 'center', 800); y += sm ? 20 : 26;
+    const names = [...new Set(L.pool)].map(k => UNITS[k].name).join(', ');
+    y += para('Gegner: ' + names + (L.boss ? ' + ' + UNITS[L.boss].name : ''), px + 18, y, pw - 36, 13, '#3a2410');
+    y += para('Gelände: ' + (L.terrain.length ? [...new Set(L.terrain.map(t => TERRAIN[t.type].name))].join(', ') : 'freier Rasen') + (L.turret ? ` · Nachbar-Kanone Stufe ${L.turret}` : ''), px + 18, y, pw - 36, 13, '#3a2410');
+    y += 6;
+    const st = save.stars[i];
+    const rows = [['Garten erobern', 1], ['Schuppen über 60 % halten', 2], ['Aufgabe: ' + CHALLENGES[L.challenge].t, 4]];
+    for (const [t, bit] of rows) { starShape(px + 28, y + 2, 9, st & bit); txt(t, px + 44, y + 2, 13, '#3a2410', 'left', 700); y += sm ? 21 : 25; }
+    const bh = 44, bw = (pw - 48) / 2;
+    btn(px + 16, py + ph - bh - 16, bw, bh, 'Zurück', () => { levelSel = null; }, { col: '#d8c9a8' });
+    btn(px + pw - bw - 16, py + ph - bh - 16, bw, bh, 'Angriff!', () => { levelSel = null; startBattle(makeLevel(i)); }, { col: '#8fd45a' });
+  }
+
+  function drawWorkshop() {
+    ctx.fillStyle = '#6b4a2e'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#5e4129'; for (let y = 0; y < H; y += 22) ctx.fillRect(0, y, W, 2);
+    const cols = W >= 980 ? 3 : W >= 640 ? 2 : 1, cw = (W - 16 - (cols - 1) * 8) / cols, ch = 78, top = 62;
+    const vis = TRACKS;
+    const contentH = Math.ceil(vis.length / cols) * (ch + 8) + 10;
+    scrollMax = Math.max(0, contentH - (H - top));
+    scrollY = clamp(scrollY, 0, scrollMax);
+    ctx.save(); ctx.beginPath(); ctx.rect(0, top, W, H - top); ctx.clip();
+    vis.forEach((t, i) => {
+      const x = 8 + (i % cols) * (cw + 8), y = top + 6 + Math.floor(i / cols) * (ch + 8) - scrollY;
+      if (y > H || y + ch < top) return;
+      const un = trackUnlocked(save, t.k), l = save.upg[t.k] || 0, cost = l + 1;
+      ctx.fillStyle = un ? '#f6ecd2' : '#a8987a'; rr(x, y, cw, ch, 10); ctx.fill();
+      ctx.strokeStyle = '#3a2410'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.save(); ctx.translate(x + 30, y + ch - 16);
+      if (t.kind === 'unit') { const bh = t.k === 'held' ? 66 : (BODY_H[t.k] || 50), sc = Math.min(1, 52 / bh); ctx.scale(sc, sc); drawBody(t.k, false, 0); }
+      else if (t.kind === 'spell') drawSpellIcon(t.k, 0, -24, 1.2);
+      else if (t.k === 'kompost') compostIcon(0, -22, 16);
+      else if (t.k === 'lager') { ctx.fillStyle = '#3f7a3a'; rr(-14, -46, 28, 42, 5); ctx.fill(); compostIcon(0, -50, 10); }
+      else if (t.k === 'schuppen') { ctx.fillStyle = '#8a5a32'; ctx.fillRect(-16, -32, 32, 30); ctx.fillStyle = '#b8342a'; poly([-20, -32, 20, -32, 0, -50]); }
+      else { ctx.fillStyle = '#4a6fa5'; rr(-16, -36, 30, 30, 6); ctx.fill(); ctx.fillStyle = '#333'; ctx.fillRect(10, -26, 14, 7); }
+      ctx.restore();
+      txt(t.name, x + 62, y + 16, 14, '#3a2410', 'left', 900);
+      for (let k = 0; k < t.max; k++) { ctx.fillStyle = k < l ? '#5fae3a' : 'rgba(0,0,0,.2)'; rr(x + 62 + k * 16, y + 29, 12, 9, 3); ctx.fill(); }
+      txt(un ? trackDesc(t.k, Math.max(1, l)) + (l ? '' : ' (Stufe 1)') : 'Gesperrt – erst freispielen', x + 62, y + 52, 12, '#5a4028', 'left', 600);
+      if (un && l < t.max) {
+        const bx = x + cw - 74, by = y + 12;
+        btn(bx, by, 66, 34, '', () => { if (buyUpgrade(save, t.k)) { persist(); sfx('coin'); burst(bx + 33, by + 17, 14, ['#ffd23f', '#5fae3a'], 120, { g: 300 }); } else tone(140, 0.08, 'square', 0.05); }, { disabled: save.medals < cost, col: '#8fd45a' });
+        medalIcon(bx + 18, by + 19, 7); txt(String(cost), bx + 38, by + 18, 15, save.medals < cost ? '#cfc8bb' : '#2a1a08', 'left', 900);
+      } else if (un) txt('MAX', x + cw - 40, y + 28, 15, '#5fae3a', 'center', 900);
+    });
+    drawParts();
+    ctx.restore();
+    ctx.fillStyle = 'rgba(40,28,14,.92)'; ctx.fillRect(0, 0, W, 54);
+    txt('Werkstatt', W < 560 ? 106 : W / 2, 28, 20, '#ffe9b0', W < 560 ? 'left' : 'center', 900);
+    medalIcon(W - 150, 30, 9); txt(String(save.medals), W - 134, 28, 16, '#ffd23f', 'left', 900);
+    btn(W - 96, 8, 88, 38, 'Karte', () => { screen = 'map'; }, { size: 15 });
+    if (scrollMax > 0) { const sh = (H - top) * (H - top) / (contentH); ctx.fillStyle = 'rgba(255,255,255,.3)'; rr(W - 5, top + (H - top - sh) * scrollY / scrollMax, 4, sh, 2); ctx.fill(); }
+  }
+
+  const HELP = `ZIEL
+Zerstöre den Geräteschuppen des Nachbarn (rechts), bevor er deinen erwischt.
+
+STEUERUNG
+Einheiten-Karten antippen oder Tasten 1–7. Held: H (auf dem Feld: Leertaste = Kampfschrei). Gartenzauber: Karte bzw. Q/W/E, dann aufs Schlachtfeld tippen (zweimal Taste = automatisches Ziel). Pause: P oder Esc. Tempo: F.
+
+KOMPOST
+Füllt sich von selbst. Besiegte Gegner geben 30 % ihrer Kosten zurück. Komposthaufen und Kompostsilo in der Werkstatt verbessern Nachschub und Vorrat.
+
+SCHERE-STEIN-PAPIER
+Nahkampf schlägt Fernkampf, Fernkampf schlägt Schwere, Schwere schlagen Nahkampf (1,5-facher Schaden, umgekehrt nur 0,75-fach). Heiler und Helden sind neutral.
+
+EINHEITEN
+Schaufelzwerg – günstiger Nahkämpfer.
+Schleuderzwerg – Fernkampf aus der zweiten Reihe.
+Gießkannen-Heiler – heilt hinter der Front.
+Rasenmäher-Tank – viel Leben, trifft mehrere.
+Igel-Reiter – blitzschnell, erster Treffer dreifach, Stacheln.
+Maulwurf – gräbt sich hinter die Front und betäubt beim Auftauchen.
+Gartenschlauch – Flächenschaden mit Rückstoß.
+Opa Zipfelbart – Held mit Aura und Kampfschrei, kehrt nach 35 s zurück.
+
+GELÄNDE
+Gemüsebeet verlangsamt. Gartenteich verlangsamt stark (Frösche schwimmen schnell). Hecke bremst leicht und schützt vor Fernkampf.
+
+STERNE & MEDAILLEN
+Pro Parzelle drei Sterne: Sieg, Schuppen über 60 %, Sonderaufgabe. Jeder neue Stern bringt 2 Medaillen, jeder weitere Sieg 1 Medaille. Im Endlos-Modus gibt es 1 Medaille pro 2 Wellen. Medaillen gibst du in der Werkstatt aus.
+
+TIPPS
+Nicht alles auf einmal schicken – ein Polster Kompost rettet dich bei Verstärkungswellen. Bosse kommen nach knapp einer Minute oder wenn ihr Schuppen wackelt. Mit 2× Tempo geht es schneller.`;
+  function drawHelp() {
+    ctx.fillStyle = '#2f5a24'; ctx.fillRect(0, 0, W, H);
+    const pw = Math.min(680, W - 16), px = (W - pw) / 2, top = 60;
+    ctx.save(); ctx.beginPath(); ctx.rect(0, top, W, H - top); ctx.clip();
+    panel(px, top + 6 - scrollY, pw, 2000);
+    let y = top + 30 - scrollY;
+    for (const blk of HELP.split('\n\n')) {
+      const [head, ...rest] = blk.split('\n');
+      txt(head, px + 20, y, 16, '#5a2a10', 'left', 900); y += 24;
+      y += para(rest.join('\n'), px + 20, y, pw - 40, 14, '#3a2410') + 12;
+    }
+    ctx.restore();
+    scrollMax = Math.max(0, y + scrollY - H + 20);
+    scrollY = clamp(scrollY, 0, scrollMax);
+    ctx.fillStyle = 'rgba(40,28,14,.92)'; ctx.fillRect(0, 0, W, 54);
+    txt('Anleitung', W / 2, 28, 20, '#ffe9b0', 'center', 900);
+    btn(W - 96, 8, 88, 38, 'Zurück', () => { screen = 'title'; }, { size: 15 });
+  }
+
+  function drawPause() {
+    ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(0, 0, W, H);
+    UI.length = 0;
+    const pw = Math.min(320, W - 20), ph = 300, px = (W - pw) / 2, py = (H - ph) / 2;
+    panel(px, py, pw, ph);
+    txt('Pause', W / 2, py + 34, 26, '#5a2a10', 'center', 900);
+    const bw = pw - 40; let y = py + 64;
+    btn(px + 20, y, bw, 44, 'Weiter', () => { paused = false; }, { col: '#8fd45a' }); y += 54;
+    btn(px + 20, y, bw, 44, 'Neu starten', () => startBattle(battle.level)); y += 54;
+    btn(px + 20, y, bw, 44, (typeof ArcadeCore !== 'undefined' && ArcadeCore.isMuted()) ? 'Ton an' : 'Ton aus', () => { if (typeof ArcadeCore !== 'undefined') ArcadeCore.toggleMute(); }, { col: '#d8c9a8' }); y += 54;
+    btn(px + 20, y, bw, 44, 'Aufgeben', () => { battle = null; paused = false; screen = 'map'; }, { col: '#ff8a7a' });
+  }
+  function drawResult(b) {
+    ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(0, 0, W, H);
+    UI.length = 0;
+    const r = result, pw = Math.min(440, W - 20), ph = Math.min(H - 16, 380), px = (W - pw) / 2, py = (H - ph) / 2;
+    panel(px, py, pw, ph);
+    let y = py + 36;
+    if (r.endless) {
+      txt('Schuppen gefallen!', W / 2, y, 26, '#5a2a10', 'center', 900); y += 40;
+      txt(`Überlebt: ${fmtT(r.time)} · Welle ${r.waves + 1}`, W / 2, y, 17, '#3a2410', 'center', 800); y += 28;
+      txt(r.record ? 'Neuer Rekord!' : `Rekord: ${fmtT(save.endlessBest)}`, W / 2, y, 15, r.record ? '#c0392b' : '#7a5428', 'center', 800); y += 30;
+    } else {
+      txt(r.won ? 'SIEG!' : 'NIEDERLAGE', W / 2, y, 32, r.won ? '#3f8a2a' : '#c0392b', 'center', 900, '#fff'); y += 44;
+      const labels = ['Garten erobert', 'Schuppen > 60 %', CHALLENGES[b.level.challenge].t];
+      for (let k = 0; k < 3; k++) {
+        const on = r.bits & (1 << k), isNew = r.newBits & (1 << k);
+        const pop = isNew ? 1 + Math.max(0, 0.4 - (tNow - r.shownAt - k * 0.3)) : 1;
+        starShape(px + 34, y, 10 * pop, on || (save.stars[b.level.i] & (1 << k)));
+        txt(labels[k] + (isNew ? '  NEU!' : ''), px + 52, y, 13, on ? '#3a2410' : '#9a8a70', 'left', 700); y += 24;
+      }
+      y += 6;
+    }
+    const s = r.stats;
+    txt(`Geschickt ${s.deployed} · Besiegt ${s.kills} · Verloren ${s.lost} · Zeit ${fmtT(r.time)}`, W / 2, y, 12, '#5a4028', 'center', 700); y += 26;
+    medalIcon(W / 2 - 50, y + 2, 9); txt(`+${r.medals} Medaille${r.medals === 1 ? '' : 'n'}`, W / 2 - 34, y, 16, '#3a2410', 'left', 900); y += 26;
+    if (r.unlockedNext && b.level.i + 1 < LEVEL_COUNT) {
+      const p = save.progress, newU = PLAYER_UNITS.filter(k => UNLOCK_AT[k] === p).map(k => UNITS[k].name).concat(Object.keys(SPELLS).filter(k => SPELLS[k].unlock === p).map(k => SPELLS[k].name)).concat(UNLOCK_AT.held === p ? ['Held Opa Zipfelbart'] : []);
+      if (newU.length) { txt('Freigeschaltet: ' + newU.join(', '), W / 2, y, 13, '#c0392b', 'center', 800); y += 20; }
+    }
+    if (save.done && r.won && b.level.i === LEVEL_COUNT - 1) { txt('Die ganze Kolonie gehört den Zipfelmützen!', W / 2, y, 13, '#c0392b', 'center', 900); }
+    const bh = 42, n = r.won && b.level.i + 1 < LEVEL_COUNT && !r.endless ? 3 : 2, bw = (pw - 24 - (n - 1) * 8) / n;
+    let bx = px + 12;
+    const by = py + ph - bh - 14;
+    btn(bx, by, bw, bh, 'Karte', () => { battle = null; screen = 'map'; }, { col: '#d8c9a8', size: 15 }); bx += bw + 8;
+    btn(bx, by, bw, bh, 'Nochmal', () => startBattle(b.endless ? makeEndless() : makeLevel(b.level.i)), { size: 15 }); bx += bw + 8;
+    if (n === 3) btn(bx, by, bw, bh, 'Weiter', () => startBattle(makeLevel(b.level.i + 1)), { col: '#8fd45a', size: 15 });
+  }
+
+  // ---------- Schleife ----------
+  let dtFrame = 0;
+  function frame(ts) {
+    const now = ts / 1000; dtFrame = Math.min(0.05, lastT ? now - lastT : 0.016); lastT = now; tNow += dtFrame;
+    confirmReset = Math.max(0, confirmReset - dtFrame); portraitHint = Math.max(0, portraitHint - dtFrame);
+    UI = [];
+    backEl.style.display = screen === 'battle' ? 'none' : '';
+    if (screen === 'battle' && battle) {
+      layout = computeLayout(battle);
+      if (!paused && !battle.over) {
+        acc += dtFrame * speed;
+        while (acc >= 1 / 60) { step(battle, 1 / 60); acc -= 1 / 60; }
+        tickHints(battle, dtFrame);
+        if (battle.over) { finishBattle(battle); result.shownAt = tNow; }
+      }
+      handleEvents(battle);
+      if (!paused) { updateParts(dtFrame * (battle.over ? 1 : speed)); for (const bn of banners) bn.t -= dtFrame; banners = banners.filter(bn => bn.t > 0); }
+      shake = Math.max(0, shake - dtFrame * 30);
+      drawWorld(battle, layout);
+      drawBattleHUD(battle, layout);
+      if (paused) drawPause();
+      else if (battle.over && result) drawResult(battle);
+    } else {
+      updateParts(dtFrame);
+      if (screen === 'title') drawTitle();
+      else if (screen === 'map') drawMap();
+      else if (screen === 'workshop') drawWorkshop();
+      else if (screen === 'help') drawHelp();
+      if (screen === 'title' && banners.length) { txt(banners[0].s, W / 2, H - 30, 15, '#fff', 'center', 800, '#000'); banners[0].t -= dtFrame; banners = banners.filter(bn => bn.t > 0); }
+    }
+    requestAnimationFrame(frame);
+  }
+
+  // ---------- Eingabe ----------
+  let touchMode = false, down = null;
+  function hitUI(x, y, onlyDown) {
+    for (let i = UI.length - 1; i >= 0; i--) {
+      const u = UI[i];
+      if (x >= u.x && x <= u.x + u.w && y >= u.y && y <= u.y + u.h) { if (!!u.down === onlyDown) { u.fn(); return true; } return false; }
+    }
+    return false;
+  }
+  cv.addEventListener('pointerdown', e => {
+    touchMode = e.pointerType === 'touch';
+    mouse.x = e.clientX; mouse.y = e.clientY;
+    down = { x: e.clientX, y: e.clientY, sy: scrollY, moved: false };
+    try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+    if (hitUI(e.clientX, e.clientY, true)) { down.used = true; return; }
+    if (screen === 'battle' && battle && spellSel && !paused && !battle.over && layout && e.clientY > layout.hudH && e.clientY < H - layout.barH) {
+      const wx = (e.clientX - layout.ox) / layout.s;
+      if (castSpell(battle, spellSel, wx)) spellSel = null; else failBeep();
+      down.used = true;
+    }
+  });
+  cv.addEventListener('pointermove', e => {
+    mouse.x = e.clientX; mouse.y = e.clientY;
+    if (down) {
+      if (Math.abs(e.clientY - down.y) > 10 || Math.abs(e.clientX - down.x) > 10) down.moved = true;
+      if (down.moved && (screen === 'workshop' || screen === 'help')) scrollY = clamp(down.sy - (e.clientY - down.y), 0, scrollMax);
+    }
+  });
+  cv.addEventListener('pointerup', e => {
+    if (down && !down.used && !down.moved) hitUI(e.clientX, e.clientY, false);
+    down = null;
+    if (e.pointerType === 'touch') { mouse.x = -1; mouse.y = -1; }
+  });
+  cv.addEventListener('pointercancel', () => { down = null; });
+  cv.addEventListener('wheel', e => { if (screen === 'workshop' || screen === 'help') { scrollY = clamp(scrollY + e.deltaY, 0, scrollMax); e.preventDefault(); } }, { passive: false });
+  window.addEventListener('keydown', e => {
+    const k = e.key.toLowerCase();
+    if (screen === 'battle' && battle) {
+      if (battle.over) { if (k === 'enter' || k === ' ') { battle = null; screen = 'map'; } return; }
+      if (k === 'p' || k === 'escape') { if (spellSel && k === 'escape') spellSel = null; else paused = !paused; e.preventDefault(); return; }
+      if (paused) return;
+      if (k === 'f') speed = speed === 1 ? 2 : 1;
+      const cards = battleCards(battle);
+      const n = parseInt(k, 10);
+      if (n >= 1 && n <= 9) { const c = cards.filter(c => c.type === 'unit')[n - 1]; if (c) useCard(battle, c); }
+      if (k === 'h' || k === ' ') { const c = cards.find(c => c.type === 'hero'); if (c) { if (k === 'h' && heroUnit(battle)) heroShout(battle); else useCard(battle, c); } e.preventDefault(); }
+      const qi = 'qwe'.indexOf(k);
+      if (qi >= 0) {
+        const c = cards.filter(c => c.type === 'spell')[qi];
+        if (c) { if (spellSel === c.key) { if (castSpell(battle, c.key, autoSpellX(battle, c.key))) spellSel = null; } else useCard(battle, c); }
+      }
+    } else if (k === 'escape') {
+      if (levelSel != null) levelSel = null; else if (screen !== 'title') screen = screen === 'workshop' ? 'map' : 'title';
+    } else if (k === 'enter' && screen === 'title') screen = 'map';
+  });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'battle' && battle && !battle.over) paused = true; });
+  window.addEventListener('resize', resize);
+
+  if (/[?&]selftest/.test(location.search)) {
+    const r = selfTest();
+    const el = document.createElement('div'); el.id = 'st';
+    el.textContent = `Gartenzwergkrieg Selbsttest: ${r.fails ? r.fails + ' FEHLER' : 'alles ok'}\n\n` + r.out.join('\n');
+    document.body.appendChild(el);
+    console.log(el.textContent);
+    return;
+  }
+  resize();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
