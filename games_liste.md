@@ -389,3 +389,6 @@ Die restlichen 67 Spiele wurden aus der 3D-Kandidatenliste entfernt, da eine 3D-
 24. **Pheromon-Kolonie im Erdquerschnitt:**
    - *Ameisenpfad (`games/ameisenpfad.html`)*  
    *Begründung:* Das Spiel ist ein Schnitt durch den Boden: Gänge, Kammern, Wasserstände und Duftspuren liegen auf einem Zellraster, auf dem Hunderte Ameisen als einfache Agenten laufen und Diffusion und Zerfall der Pheromone pro Zelle berechnet werden. Der Spieler malt direkt auf dieses Raster – das funktioniert nur in einer lesbaren 2D-Seitenansicht präzise und bleibt auch auf dem Handy flüssig. Eine 3D-Kamera würde Tunnel verdecken und das Malen von Spuren unpräzise machen.
+24. **Deduktion am Schalter mit Lagerverwaltung:**
+   - *Fundbüro (`games/fundbuero.html`)*  
+   *Begründung:* Das Spiel besteht aus Lesen, Vergleichen und Ordnen: Fundzettel, Karteikarten, Gesprächsverlauf, Ausweise und ein Regal-Raster mit Emoji-Kacheln. Als DOM-Oberfläche bleiben alle Texte scharf, durchsuchbar und auf dem Handy per Tippen bedienbar; ein 2D-Canvas liegt nur für Konfetti, Münzen und schwebende Punkte darüber. 3D würde die Regale verdecken und das genaue Vergleichen von Details erschweren.
