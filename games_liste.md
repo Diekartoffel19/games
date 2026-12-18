@@ -379,3 +379,7 @@ Die restlichen 67 Spiele wurden aus der 3D-Kandidatenliste entfernt, da eine 3D-
 39. **Schwarm-Simulation in der Seitenansicht:**
    - *Starenschwarm (`games/starenschwarm.html`)*  
    *Begründung:* Hunderte Boids mit Trennung, Ausrichtung und Zusammenhalt lassen sich in 2D-Canvas als ein einziger, batched gezeichneter Pfad flüssig darstellen – auch auf dem Handy. Die Seitenansicht macht den Kern lesbar: Dichte des Schwarms, Abstand zu Drähten, Rotorblättern und Netzen, Sturzflüge der Falken und die mit dem Zeiger gemalten Schwarmtänze liegen alle in einer Ebene. Eine 3D-Kamera würde die Wolke perspektivisch verzerren, Tiefe hinzufügen, die das Ausweichen unklar macht, und die Formerkennung der Tänze erschweren.
+
+39. **Archäologie-Querschnitt mit Scherben-Puzzle:**
+   - *Ausgrabung (`games/ausgrabung.html`)*  
+   *Begründung:* Stratigraphie ist von Natur aus ein Profilschnitt: Erst die flache Seitenansicht macht sichtbar, welche Schicht über welcher liegt – und genau daraus datiert der Spieler seine Funde. Das Freipinseln läuft als Radier-Maske auf einem Raster, das Scherben-Puzzle braucht exakte 2D-Bruchkanten und Drehschritte. Eine 3D-Kamera würde Schichtgrenzen verdecken und das präzise Einpassen auf dem Handy nur erschweren.
