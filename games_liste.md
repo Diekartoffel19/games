@@ -380,22 +380,22 @@ Die restlichen 67 Spiele wurden aus der 3D-Kandidatenliste entfernt, da eine 3D-
    - *Starenschwarm (`games/starenschwarm.html`)*  
    *Begründung:* Hunderte Boids mit Trennung, Ausrichtung und Zusammenhalt lassen sich in 2D-Canvas als ein einziger, batched gezeichneter Pfad flüssig darstellen – auch auf dem Handy. Die Seitenansicht macht den Kern lesbar: Dichte des Schwarms, Abstand zu Drähten, Rotorblättern und Netzen, Sturzflüge der Falken und die mit dem Zeiger gemalten Schwarmtänze liegen alle in einer Ebene. Eine 3D-Kamera würde die Wolke perspektivisch verzerren, Tiefe hinzufügen, die das Ausweichen unklar macht, und die Formerkennung der Tänze erschweren.
 
-39. **Archäologie-Querschnitt mit Scherben-Puzzle:**
+40. **Archäologie-Querschnitt mit Scherben-Puzzle:**
    - *Ausgrabung (`games/ausgrabung.html`)*  
    *Begründung:* Stratigraphie ist von Natur aus ein Profilschnitt: Erst die flache Seitenansicht macht sichtbar, welche Schicht über welcher liegt – und genau daraus datiert der Spieler seine Funde. Das Freipinseln läuft als Radier-Maske auf einem Raster, das Scherben-Puzzle braucht exakte 2D-Bruchkanten und Drehschritte. Eine 3D-Kamera würde Schichtgrenzen verdecken und das präzise Einpassen auf dem Handy nur erschweren.
-24. **Zahnrad- & Mechanik-Puzzles:**
+41. **Zahnrad- & Mechanik-Puzzles:**
    - *Uhrwerk (`games/uhrwerk.html`)*  
    *Begründung:* Zahnräder, Riemen und Nocken liegen in Uhrwerken ohnehin in parallelen Ebenen auf einer Platine. Die 2D-Draufsicht auf die Lochplatte zeigt Achsabstände, Radien, Eingriffe und Drehrichtungen exakt und ohne Verdeckung; zwei Ebenen pro Achse genügen für Verbundräder. Eine 3D-Kamera würde das Ablesen von Abständen und Zahnkontakten erschweren und das präzise Setzen auf dem Handy verschlechtern.
-24. **Pheromon-Kolonie im Erdquerschnitt:**
+42. **Pheromon-Kolonie im Erdquerschnitt:**
    - *Ameisenpfad (`games/ameisenpfad.html`)*  
    *Begründung:* Das Spiel ist ein Schnitt durch den Boden: Gänge, Kammern, Wasserstände und Duftspuren liegen auf einem Zellraster, auf dem Hunderte Ameisen als einfache Agenten laufen und Diffusion und Zerfall der Pheromone pro Zelle berechnet werden. Der Spieler malt direkt auf dieses Raster – das funktioniert nur in einer lesbaren 2D-Seitenansicht präzise und bleibt auch auf dem Handy flüssig. Eine 3D-Kamera würde Tunnel verdecken und das Malen von Spuren unpräzise machen.
-24. **Deduktion am Schalter mit Lagerverwaltung:**
+43. **Deduktion am Schalter mit Lagerverwaltung:**
    - *Fundbüro (`games/fundbuero.html`)*  
    *Begründung:* Das Spiel besteht aus Lesen, Vergleichen und Ordnen: Fundzettel, Karteikarten, Gesprächsverlauf, Ausweise und ein Regal-Raster mit Emoji-Kacheln. Als DOM-Oberfläche bleiben alle Texte scharf, durchsuchbar und auf dem Handy per Tippen bedienbar; ein 2D-Canvas liegt nur für Konfetti, Münzen und schwebende Punkte darüber. 3D würde die Regale verdecken und das genaue Vergleichen von Details erschweren.
 
-39. **Erkundung mit selbstgezeichneter Seekarte:**
+44. **Erkundung mit selbstgezeichneter Seekarte:**
    - *Kartograf (`games/kartograf.html`)*  
    *Begründung:* Das Spiel ist selbst eine Karte: Der Spieler zeichnet Küsten, Riffe, Lotungen und Peilungen mit Finger oder Maus auf ein Pergament, das 1:1 gegen die wahre Geografie bewertet wird. Das funktioniert nur in der Draufsicht – Pinselstriche, Symbole, Peillinien und die Genauigkeits-Heatmap müssen exakt in derselben Ebene liegen wie das Meer. Eine 3D-Kamera würde Maßstab und Lage verzerren und das präzise Zeichnen auf dem Handy unmöglich machen.
-39. **Bau-und-Physik-Rennen in der Seitenansicht:**
+45. **Bau-und-Physik-Rennen in der Seitenansicht:**
    - *Seifenkiste (`games/seifenkiste.html`)*  
    *Begründung:* Eine Seifenkiste lebt von Schwerpunkt, Radstand, Landewinkel und Gefälle – alles Größen, die in einer senkrechten Ebene wirken. Die 2D-Seitenansicht zeigt das Rasterbauen in der Garage und die Starrkörperphysik auf der Strecke eins zu eins: Man sieht, warum eine kopflastige Kiste beim Aufsetzen nach vorne kippt oder ein Rad abbricht. Kurven werden als Seitenführungs- und Kippmodell mit klarer Tempoanzeige gelöst, statt eine 3D-Kamera zu brauchen; so bleibt alles auf dem Handy flüssig und lesbar.
