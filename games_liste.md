@@ -330,3 +330,7 @@ Die restlichen 67 Spiele wurden aus der 3D-Kandidatenliste entfernt, da eine 3D-
 23. **Seitenansicht-Metroidvania mit Raumkarte:**
    - *Bunkerstadt (`games/bunkerstadt.html`)*  
    *Begründung:* Ein Metroidvania lebt von präzisem Plattform-Timing (Coyote-Time, Sprungpuffer, Wandsprung) und einer lesbaren Karte aus rechteckigen Räumen. Beides funktioniert in der 2D-Seitenansicht am besten: Sprunghöhen, Gitter, Laserschranken und Lichtradius sind auf einem Kachelraster eindeutig, und die Minikarte bildet die Welt 1:1 ab. Eine 3D-Kamera würde Abstände verschleiern und das Backtracking unübersichtlich machen.
+
+24. **Deduktion am Schalter mit Lagerverwaltung:**
+   - *Fundbüro (`games/fundbuero.html`)*  
+   *Begründung:* Das Spiel besteht aus Lesen, Vergleichen und Ordnen: Fundzettel, Karteikarten, Gesprächsverlauf, Ausweise und ein Regal-Raster mit Emoji-Kacheln. Als DOM-Oberfläche bleiben alle Texte scharf, durchsuchbar und auf dem Handy per Tippen bedienbar; ein 2D-Canvas liegt nur für Konfetti, Münzen und schwebende Punkte darüber. 3D würde die Regale verdecken und das genaue Vergleichen von Details erschweren.
