@@ -376,3 +376,7 @@ Die restlichen 67 Spiele wurden aus der 3D-Kandidatenliste entfernt, da eine 3D-
 38. **Karten-Roguelikes mit DOM-Oberfläche:**
    - *Zirkusdirektor (`games/zirkusdirektor.html`)*  
    *Begründung:* Ein Deckbuilder lebt von lesbaren Karten, Zahlen und Absichten: Kartentexte, Applaus-Leiste, Charme, Statussymbole und die verzweigte Tourneekarte müssen auf dem Handy wie am Desktop scharf und antippbar sein. DOM-Karten mit CSS skalieren sauber, sind barrierearm und leicht zu bedienen; nur Konfetti, Funken und schwebende Zahlen laufen auf einem Canvas darüber. 3D würde Text verzerren und nichts zum taktischen Kern beitragen.
+
+39. **Erkundung mit selbstgezeichneter Seekarte:**
+   - *Kartograf (`games/kartograf.html`)*  
+   *Begründung:* Das Spiel ist selbst eine Karte: Der Spieler zeichnet Küsten, Riffe, Lotungen und Peilungen mit Finger oder Maus auf ein Pergament, das 1:1 gegen die wahre Geografie bewertet wird. Das funktioniert nur in der Draufsicht – Pinselstriche, Symbole, Peillinien und die Genauigkeits-Heatmap müssen exakt in derselben Ebene liegen wie das Meer. Eine 3D-Kamera würde Maßstab und Lage verzerren und das präzise Zeichnen auf dem Handy unmöglich machen.
