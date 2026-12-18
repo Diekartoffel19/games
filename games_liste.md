@@ -364,3 +364,6 @@ Die restlichen 67 Spiele wurden aus der 3D-Kandidatenliste entfernt, da eine 3D-
 24. **Entdeckungs-Brauen auf einer Essenz-Karte:**
    - *Hexenkessel (`games/hexenkessel.html`)*  
    *Begründung:* Das Herz des Spiels ist eine flache Fünf-Pole-Karte, auf der jede Zutat die Essenz als Vektor verschiebt und Rühren sie um das Zentrum dreht. Diese Geometrie muss exakt lesbar sein: Trank-Gebiete, Pfeil-Vorschau, Rühr-Bogen und die Spur des Suds liegen in einer Ebene und lassen sich mit Finger oder Maus präzise steuern. Kessel, Laden und Garten sind gezeichnete 2D-Szenen mit DOM-Menüs – eine 3D-Kamera würde die Karte verzerren und nur Mobile-Performance kosten.
+24. **Newtonsche Top-Down-Weltraumphysik:**
+   - *Kometenkratzer (`games/kometenkratzer.html`)*  
+   *Begründung:* Trägheit, Schwerkraftsenken, Schleppseil und das Zerschneiden von Asteroiden entlang einer Laserlinie sind ebene Vektorprobleme: In der Draufsicht sind Flugbahnen, Schnittkanten, Schattenkegel bei Sonnenstürmen und Abstände zu Gefahren sofort ablesbar. Konvexe 2D-Polygone lassen sich exakt und flächentreu teilen, und die Steuerung per Stick oder Maus bleibt auch auf dem Handy präzise – eine 3D-Kamera würde Lage und Entfernung im leeren Raum nur verschleiern.
