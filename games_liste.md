@@ -330,3 +330,7 @@ Die restlichen 67 Spiele wurden aus der 3D-Kandidatenliste entfernt, da eine 3D-
 23. **Seitenansicht-Metroidvania mit Raumkarte:**
    - *Bunkerstadt (`games/bunkerstadt.html`)*  
    *Begründung:* Ein Metroidvania lebt von präzisem Plattform-Timing (Coyote-Time, Sprungpuffer, Wandsprung) und einer lesbaren Karte aus rechteckigen Räumen. Beides funktioniert in der 2D-Seitenansicht am besten: Sprunghöhen, Gitter, Laserschranken und Lichtradius sind auf einem Kachelraster eindeutig, und die Minikarte bildet die Welt 1:1 ab. Eine 3D-Kamera würde Abstände verschleiern und das Backtracking unübersichtlich machen.
+
+24. **Newtonsche Top-Down-Weltraumphysik:**
+   - *Kometenkratzer (`games/kometenkratzer.html`)*  
+   *Begründung:* Trägheit, Schwerkraftsenken, Schleppseil und das Zerschneiden von Asteroiden entlang einer Laserlinie sind ebene Vektorprobleme: In der Draufsicht sind Flugbahnen, Schnittkanten, Schattenkegel bei Sonnenstürmen und Abstände zu Gefahren sofort ablesbar. Konvexe 2D-Polygone lassen sich exakt und flächentreu teilen, und die Steuerung per Stick oder Maus bleibt auch auf dem Handy präzise – eine 3D-Kamera würde Lage und Entfernung im leeren Raum nur verschleiern.
