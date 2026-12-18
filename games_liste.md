@@ -334,45 +334,45 @@ Die restlichen 67 Spiele wurden aus der 3D-Kandidatenliste entfernt, da eine 3D-
 24. **Kassen-Management mit Tagesphase:**
    - *Spätkauf: Nachtschicht im Kiez (`games/spaetkauf.html`)*  
    *Begründung:* Der Kern ist schnelles Erkennen und Antippen: Sprechblasen-Wünsche, Kühlschrank-Füllstand, Diebe am Regal und Müll am Boden müssen auf einen Blick lesbar sein – auch auf dem Handy. Eine feste 2D-Ladenansicht mit großen Emoji-Artikeln und DOM-Knöpfen liefert genau das; die Tagesphase (Großhandel, Preise, Ausbau) ist ohnehin Menü-UI. 3D würde Treffflächen verkleinern und die Hektik an der Kasse unübersichtlich machen.
-24. **Seitenansicht-Bohr-Roguelite mit Kachelwelt:**
+25. **Seitenansicht-Bohr-Roguelite mit Kachelwelt:**
    - *Tunnelbohrer (`games/tunnelbohrer.html`)*  
    *Begründung:* Das Spiel ist ein Querschnitt durch die Erdschichten: Bohren, Fallen, Steigen, fließendes Wasser und Lava, stürzendes Geröll und Gasexplosionen laufen alle auf einem Kachelraster ab, das in der Seitenansicht vollständig lesbar ist. Tiefe, Schichtgrenzen und der Rückweg nach oben sind auf einen Blick sichtbar, und die zelluläre Flüssigkeitssimulation bleibt in 2D schnell und auch auf dem Handy flüssig – eine 3D-Kamera würde Gänge verdecken und das präzise Ansteuern einzelner Felder erschweren.
-24. **Top-Down-Wellenarena mit Wurfbögen:**
+26. **Top-Down-Wellenarena mit Wurfbögen:**
    - *Schneeballschlacht (`games/schneeballschlacht.html`)*  
    *Begründung:* Das Spiel lebt davon, Flugbahnen, Landekreise, Mauern und Gegnerpositionen auf einen Blick zu lesen. Die Draufsicht in 2D zeigt das ganze Schlachtfeld ohne Verdeckung, die Wurfhöhe wird über Schatten und Bogenvorschau sichtbar, und Twin-Stick-Steuerung bleibt auch auf dem Handy präzise. 3D würde die Arena verdecken und das Zielen über Mauern erschweren.
-24. **Draufsicht-Gitterpuzzle mit Rohrnetz:**
+27. **Draufsicht-Gitterpuzzle mit Rohrnetz:**
    - *Rohrpost (`games/rohrpost.html`)*  
    *Begründung:* Rohrpost ist ein Routing-Puzzle auf einem Kachelraster: Jedes Rohrstück verbindet Kanten einer Zelle, Weichen und Sortierer haben klare Pfeilseiten, Stockwerksdecken sind Linien zwischen Reihen. In der 2D-Draufsicht sieht man das gesamte Netz, alle Kapseln und jedes Timing-Problem auf einen Blick und kann präzise per Finger Rohre ziehen; eine 3D-Kamera würde Teile verdecken und das Drehen und Setzen auf dem Handy nur erschweren.
-24. **Feilsch- & Handelssimulation:**
+28. **Feilsch- & Handelssimulation:**
    - *Flohmarkt-König (`games/flohmarkt.html`)*  
    *Begründung:* Das Spiel besteht aus Entscheidungen über Karten, Preise und Gesprächszüge: Warenkarten mit Preisschild, Schätzspannen und Prüf-Abzeichen, ein Feilsch-Chat mit Laune und Geduld, Tabs für Lager, Werkstatt und Vitrinen. Das ist klar lesbare DOM-Oberfläche, die auf dem Handy gut tippbar bleibt; ein Canvas liefert nur Partikel, Münzregen und die Werkstatt-Minispiele. 3D würde Text und Zahlen, auf die es ankommt, nur schwerer lesbar machen.
-24. **Draufsicht-Strategie mit Wassersimulation:**
+29. **Draufsicht-Strategie mit Wassersimulation:**
    - *Deichgraf (`games/deichgraf.html`)*  
    *Begründung:* Das Spiel ist eine Höhenkarte, auf der Wasser als zelluläre Strömung läuft: Deichkronen, Gräben, Lücken und die Fließrichtung müssen auf einen Blick lesbar und per Maus oder Finger feldgenau bebaubar sein. In der 2D-Draufsicht ist jedes Feld gleich groß und nichts verdeckt – die farbigen Deichränder, die Prognosekurve und Brüche lassen sich sofort erkennen. Eine 3D-Kamera würde Deiche hinter Deichen verstecken und Rechenzeit kosten, die hier in die Wassersimulation fließt.
-24. **Draufsicht-Streckenbau mit Zeitsimulation:**
+30. **Draufsicht-Streckenbau mit Zeitsimulation:**
    - *Geisterbahn-Baumeister (`games/geisterbahn.html`)*  
    *Begründung:* Strecke, Effekte und Auslösepunkte liegen auf einem Kachelraster im Zelt; in der Draufsicht sind Abstände, Vorlauf-Timing und Reichweiten von Nebel oder Orgel auf einen Blick lesbar und per Finger exakt platzierbar. Das Lichtsystem mit Scheinwerferkegeln der Wagen erzeugt die Grusel-Stimmung schon in 2D, während eine 3D-Kamera das Bauen auf dem Handy nur fummelig machen würde.
-24. **Münzschieber-Automaten in der Draufsicht:**
+31. **Münzschieber-Automaten in der Draufsicht:**
    - *Münzschieber (`games/muenzschieber.html`)*  
    *Begründung:* Ein Münzschieber lebt davon, dass man das ganze Feld, die Schieberkante, die Rinnen und jede überhängende Münze gleichzeitig sieht. Die Draufsicht mit eigener 2D-Kreisphysik (Raster-Kollision, Schieber-Ablage und Feld als getrennte Ebenen, Etagen als Stufen) zeigt Druckwellen und Lawinen klar und schafft 150–200 Münzen flüssig auch auf dem Handy. Eine 3D-Kamera würde Kanten und Rinnen perspektivisch verdecken und das Zielen auf das Bonus-Tor unnötig erschweren.
-24. **Echtzeit-Stellwerk im Gleisbild:**
+32. **Echtzeit-Stellwerk im Gleisbild:**
    - *Stellwerk (`games/stellwerk.html`)*  
    *Begründung:* Ein Stellwerk arbeitet mit einem schematischen Gleisbild: Weichenlagen, reservierte und besetzte Abschnitte, Signalbegriffe und Zugnummern müssen gleichzeitig auf einen Blick lesbar sein. Die flache Spurplan-Darstellung zeigt genau das – wie die Stelltafel eines echten Fahrdienstleiters – und bleibt auch auf dem Handy mit Zoom und Verschieben bedienbar. Eine 3D-Ansicht würde Weichenstraßen und Gleisgruppen verdecken und das Stellen von Fahrstraßen per Antippen nur erschweren.
-24. **Draufsicht-Erkundung mit Bestimmungsschlüssel:**
+33. **Draufsicht-Erkundung mit Bestimmungsschlüssel:**
    - *Pilzsammler (`games/pilzsammler.html`)*  
    *Begründung:* Das Spiel lebt vom Suchen im Laub und vom genauen Hinsehen: In der Draufsicht sieht man, unter welchen Bäumen man gerade steht, wo Wege, Bäche und Dickichte liegen und wie die Karte Stück für Stück aufgedeckt wird. Die Pilze selbst werden als große 2D-Seitenansicht mit Lamellen, Ring und Stielmuster gezeichnet – Merkmale, die flach und frontal am besten lesbar sind. Eine 3D-Kamera würde Pilze unter Kronen und Laub verdecken und das Vergleichen der Merkmale erschweren.
-24. **Entdeckungs-Brauen auf einer Essenz-Karte:**
+34. **Entdeckungs-Brauen auf einer Essenz-Karte:**
    - *Hexenkessel (`games/hexenkessel.html`)*  
    *Begründung:* Das Herz des Spiels ist eine flache Fünf-Pole-Karte, auf der jede Zutat die Essenz als Vektor verschiebt und Rühren sie um das Zentrum dreht. Diese Geometrie muss exakt lesbar sein: Trank-Gebiete, Pfeil-Vorschau, Rühr-Bogen und die Spur des Suds liegen in einer Ebene und lassen sich mit Finger oder Maus präzise steuern. Kessel, Laden und Garten sind gezeichnete 2D-Szenen mit DOM-Menüs – eine 3D-Kamera würde die Karte verzerren und nur Mobile-Performance kosten.
-24. **Newtonsche Top-Down-Weltraumphysik:**
+35. **Newtonsche Top-Down-Weltraumphysik:**
    - *Kometenkratzer (`games/kometenkratzer.html`)*  
    *Begründung:* Trägheit, Schwerkraftsenken, Schleppseil und das Zerschneiden von Asteroiden entlang einer Laserlinie sind ebene Vektorprobleme: In der Draufsicht sind Flugbahnen, Schnittkanten, Schattenkegel bei Sonnenstürmen und Abstände zu Gefahren sofort ablesbar. Konvexe 2D-Polygone lassen sich exakt und flächentreu teilen, und die Steuerung per Stick oder Maus bleibt auch auf dem Handy präzise – eine 3D-Kamera würde Lage und Entfernung im leeren Raum nur verschleiern.
-24. **Seitenansicht-Strategie mit Spuren-Kampf:**
+36. **Seitenansicht-Strategie mit Spuren-Kampf:**
    - *Gartenzwergkrieg (`games/gartenzwergkrieg.html`)*  
    *Begründung:* Ein Lane-Battle lebt davon, Frontlinie, Reichweiten und Gelände auf einen Blick abzulesen. In der 2D-Seitenansicht sind alle Einheiten, Projektilbögen, Teiche, Beete und Hecken auf einer Linie eindeutig lesbar, und die prozedural gezeichneten Figuren bleiben auch auf dem Handy erkennbar. Eine 3D-Kamera würde Einheiten verdecken und das Timing beim Schicken der Truppen erschweren.
-24. **Seitenansicht-Flugphysik mit Seilpendel:**
+37. **Seitenansicht-Flugphysik mit Seilpendel:**
    - *Bergwacht (`games/bergwacht.html`)*  
    *Begründung:* Der Reiz liegt im Zusammenspiel von Schub, Neigung, Wind und dem pendelnden Retter am Windenseil – das alles spielt sich in einer vertikalen Ebene ab: Abstand des Rotors zur Felswand, Seillänge bis zum Patienten und Fallwinde hinter Graten sind in der Seitenansicht exakt ablesbar. Eine 3D-Kamera würde gerade die entscheidenden Abstände verschleiern; 2D-Canvas hält die Verlet-Seilphysik, Partikel, Nebel- und Nachtlicht-Effekte auch auf dem Handy flüssig.
-24. **Karten-Roguelikes mit DOM-Oberfläche:**
+38. **Karten-Roguelikes mit DOM-Oberfläche:**
    - *Zirkusdirektor (`games/zirkusdirektor.html`)*  
    *Begründung:* Ein Deckbuilder lebt von lesbaren Karten, Zahlen und Absichten: Kartentexte, Applaus-Leiste, Charme, Statussymbole und die verzweigte Tourneekarte müssen auf dem Handy wie am Desktop scharf und antippbar sein. DOM-Karten mit CSS skalieren sauber, sind barrierearm und leicht zu bedienen; nur Konfetti, Funken und schwebende Zahlen laufen auf einem Canvas darüber. 3D würde Text verzerren und nichts zum taktischen Kern beitragen.
