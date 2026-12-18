@@ -343,3 +343,6 @@ Die restlichen 67 Spiele wurden aus der 3D-Kandidatenliste entfernt, da eine 3D-
 24. **Draufsicht-Gitterpuzzle mit Rohrnetz:**
    - *Rohrpost (`games/rohrpost.html`)*  
    *Begründung:* Rohrpost ist ein Routing-Puzzle auf einem Kachelraster: Jedes Rohrstück verbindet Kanten einer Zelle, Weichen und Sortierer haben klare Pfeilseiten, Stockwerksdecken sind Linien zwischen Reihen. In der 2D-Draufsicht sieht man das gesamte Netz, alle Kapseln und jedes Timing-Problem auf einen Blick und kann präzise per Finger Rohre ziehen; eine 3D-Kamera würde Teile verdecken und das Drehen und Setzen auf dem Handy nur erschweren.
+24. **Feilsch- & Handelssimulation:**
+   - *Flohmarkt-König (`games/flohmarkt.html`)*  
+   *Begründung:* Das Spiel besteht aus Entscheidungen über Karten, Preise und Gesprächszüge: Warenkarten mit Preisschild, Schätzspannen und Prüf-Abzeichen, ein Feilsch-Chat mit Laune und Geduld, Tabs für Lager, Werkstatt und Vitrinen. Das ist klar lesbare DOM-Oberfläche, die auf dem Handy gut tippbar bleibt; ein Canvas liefert nur Partikel, Münzregen und die Werkstatt-Minispiele. 3D würde Text und Zahlen, auf die es ankommt, nur schwerer lesbar machen.
