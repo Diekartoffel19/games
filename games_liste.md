@@ -330,3 +330,7 @@ Die restlichen 67 Spiele wurden aus der 3D-Kandidatenliste entfernt, da eine 3D-
 23. **Seitenansicht-Metroidvania mit Raumkarte:**
    - *Bunkerstadt (`games/bunkerstadt.html`)*  
    *Begründung:* Ein Metroidvania lebt von präzisem Plattform-Timing (Coyote-Time, Sprungpuffer, Wandsprung) und einer lesbaren Karte aus rechteckigen Räumen. Beides funktioniert in der 2D-Seitenansicht am besten: Sprunghöhen, Gitter, Laserschranken und Lichtradius sind auf einem Kachelraster eindeutig, und die Minikarte bildet die Welt 1:1 ab. Eine 3D-Kamera würde Abstände verschleiern und das Backtracking unübersichtlich machen.
+
+24. **Draufsicht-Erkundung mit Bestimmungsschlüssel:**
+   - *Pilzsammler (`games/pilzsammler.html`)*  
+   *Begründung:* Das Spiel lebt vom Suchen im Laub und vom genauen Hinsehen: In der Draufsicht sieht man, unter welchen Bäumen man gerade steht, wo Wege, Bäche und Dickichte liegen und wie die Karte Stück für Stück aufgedeckt wird. Die Pilze selbst werden als große 2D-Seitenansicht mit Lamellen, Ring und Stielmuster gezeichnet – Merkmale, die flach und frontal am besten lesbar sind. Eine 3D-Kamera würde Pilze unter Kronen und Laub verdecken und das Vergleichen der Merkmale erschweren.
