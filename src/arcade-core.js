@@ -315,7 +315,8 @@ const ArcadeCore = (() => {
     'ampelmeister': 'ampelmeister_best',
     'kleingarten': 'kleingarten_best',
     'maehroboter': 'maehroboter_best',
-    'huettenwirt': 'huettenwirt_best'
+    'huettenwirt': 'huettenwirt_best',
+    'bunkerstadt': 'bunkerstadt_best'
   };
 
   function getScore(gameKey) {

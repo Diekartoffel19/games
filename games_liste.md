@@ -326,3 +326,7 @@ Die restlichen 67 Spiele wurden aus der 3D-Kandidatenliste entfernt, da eine 3D-
 22. **Chat- & Handy-Simulationen:**
    - *Was letzte Preis? (`games/letzterpreis.html`)*  
    *Begründung:* Das Spiel ist ein simuliertes Smartphone – Chats, Tipp-Indikatoren, Lesebestätigungen, Banner und Formulare sind reine DOM-UI. Der Kern ist Text, Verhandlung und Betrugserkennung; 3D würde nichts beitragen, nur Lesbarkeit und Mobile-Performance kosten.
+
+23. **Seitenansicht-Metroidvania mit Raumkarte:**
+   - *Bunkerstadt (`games/bunkerstadt.html`)*  
+   *Begründung:* Ein Metroidvania lebt von präzisem Plattform-Timing (Coyote-Time, Sprungpuffer, Wandsprung) und einer lesbaren Karte aus rechteckigen Räumen. Beides funktioniert in der 2D-Seitenansicht am besten: Sprunghöhen, Gitter, Laserschranken und Lichtradius sind auf einem Kachelraster eindeutig, und die Minikarte bildet die Welt 1:1 ab. Eine 3D-Kamera würde Abstände verschleiern und das Backtracking unübersichtlich machen.
