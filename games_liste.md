@@ -330,3 +330,7 @@ Die restlichen 67 Spiele wurden aus der 3D-Kandidatenliste entfernt, da eine 3D-
 23. **Seitenansicht-Metroidvania mit Raumkarte:**
    - *Bunkerstadt (`games/bunkerstadt.html`)*  
    *Begründung:* Ein Metroidvania lebt von präzisem Plattform-Timing (Coyote-Time, Sprungpuffer, Wandsprung) und einer lesbaren Karte aus rechteckigen Räumen. Beides funktioniert in der 2D-Seitenansicht am besten: Sprunghöhen, Gitter, Laserschranken und Lichtradius sind auf einem Kachelraster eindeutig, und die Minikarte bildet die Welt 1:1 ab. Eine 3D-Kamera würde Abstände verschleiern und das Backtracking unübersichtlich machen.
+
+24. **Draufsicht-Gitterpuzzle mit Rohrnetz:**
+   - *Rohrpost (`games/rohrpost.html`)*  
+   *Begründung:* Rohrpost ist ein Routing-Puzzle auf einem Kachelraster: Jedes Rohrstück verbindet Kanten einer Zelle, Weichen und Sortierer haben klare Pfeilseiten, Stockwerksdecken sind Linien zwischen Reihen. In der 2D-Draufsicht sieht man das gesamte Netz, alle Kapseln und jedes Timing-Problem auf einen Blick und kann präzise per Finger Rohre ziehen; eine 3D-Kamera würde Teile verdecken und das Drehen und Setzen auf dem Handy nur erschweren.
