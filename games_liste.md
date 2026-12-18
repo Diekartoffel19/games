@@ -376,3 +376,6 @@ Die restlichen 67 Spiele wurden aus der 3D-Kandidatenliste entfernt, da eine 3D-
 38. **Karten-Roguelikes mit DOM-Oberfläche:**
    - *Zirkusdirektor (`games/zirkusdirektor.html`)*  
    *Begründung:* Ein Deckbuilder lebt von lesbaren Karten, Zahlen und Absichten: Kartentexte, Applaus-Leiste, Charme, Statussymbole und die verzweigte Tourneekarte müssen auf dem Handy wie am Desktop scharf und antippbar sein. DOM-Karten mit CSS skalieren sauber, sind barrierearm und leicht zu bedienen; nur Konfetti, Funken und schwebende Zahlen laufen auf einem Canvas darüber. 3D würde Text verzerren und nichts zum taktischen Kern beitragen.
+39. **Bau-und-Physik-Rennen in der Seitenansicht:**
+   - *Seifenkiste (`games/seifenkiste.html`)*  
+   *Begründung:* Eine Seifenkiste lebt von Schwerpunkt, Radstand, Landewinkel und Gefälle – alles Größen, die in einer senkrechten Ebene wirken. Die 2D-Seitenansicht zeigt das Rasterbauen in der Garage und die Starrkörperphysik auf der Strecke eins zu eins: Man sieht, warum eine kopflastige Kiste beim Aufsetzen nach vorne kippt oder ein Rad abbricht. Kurven werden als Seitenführungs- und Kippmodell mit klarer Tempoanzeige gelöst, statt eine 3D-Kamera zu brauchen; so bleibt alles auf dem Handy flüssig und lesbar.
