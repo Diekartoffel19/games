@@ -330,3 +330,7 @@ Die restlichen 67 Spiele wurden aus der 3D-Kandidatenliste entfernt, da eine 3D-
 23. **Seitenansicht-Metroidvania mit Raumkarte:**
    - *Bunkerstadt (`games/bunkerstadt.html`)*  
    *Begründung:* Ein Metroidvania lebt von präzisem Plattform-Timing (Coyote-Time, Sprungpuffer, Wandsprung) und einer lesbaren Karte aus rechteckigen Räumen. Beides funktioniert in der 2D-Seitenansicht am besten: Sprunghöhen, Gitter, Laserschranken und Lichtradius sind auf einem Kachelraster eindeutig, und die Minikarte bildet die Welt 1:1 ab. Eine 3D-Kamera würde Abstände verschleiern und das Backtracking unübersichtlich machen.
+
+24. **Feilsch- & Handelssimulation:**
+   - *Flohmarkt-König (`games/flohmarkt.html`)*  
+   *Begründung:* Das Spiel besteht aus Entscheidungen über Karten, Preise und Gesprächszüge: Warenkarten mit Preisschild, Schätzspannen und Prüf-Abzeichen, ein Feilsch-Chat mit Laune und Geduld, Tabs für Lager, Werkstatt und Vitrinen. Das ist klar lesbare DOM-Oberfläche, die auf dem Handy gut tippbar bleibt; ein Canvas liefert nur Partikel, Münzregen und die Werkstatt-Minispiele. 3D würde Text und Zahlen, auf die es ankommt, nur schwerer lesbar machen.
