@@ -383,3 +383,6 @@ Die restlichen 67 Spiele wurden aus der 3D-Kandidatenliste entfernt, da eine 3D-
 39. **Archäologie-Querschnitt mit Scherben-Puzzle:**
    - *Ausgrabung (`games/ausgrabung.html`)*  
    *Begründung:* Stratigraphie ist von Natur aus ein Profilschnitt: Erst die flache Seitenansicht macht sichtbar, welche Schicht über welcher liegt – und genau daraus datiert der Spieler seine Funde. Das Freipinseln läuft als Radier-Maske auf einem Raster, das Scherben-Puzzle braucht exakte 2D-Bruchkanten und Drehschritte. Eine 3D-Kamera würde Schichtgrenzen verdecken und das präzise Einpassen auf dem Handy nur erschweren.
+24. **Zahnrad- & Mechanik-Puzzles:**
+   - *Uhrwerk (`games/uhrwerk.html`)*  
+   *Begründung:* Zahnräder, Riemen und Nocken liegen in Uhrwerken ohnehin in parallelen Ebenen auf einer Platine. Die 2D-Draufsicht auf die Lochplatte zeigt Achsabstände, Radien, Eingriffe und Drehrichtungen exakt und ohne Verdeckung; zwei Ebenen pro Achse genügen für Verbundräder. Eine 3D-Kamera würde das Ablesen von Abständen und Zahnkontakten erschweren und das präzise Setzen auf dem Handy verschlechtern.
