@@ -376,3 +376,7 @@ Die restlichen 67 Spiele wurden aus der 3D-Kandidatenliste entfernt, da eine 3D-
 38. **Karten-Roguelikes mit DOM-Oberfläche:**
    - *Zirkusdirektor (`games/zirkusdirektor.html`)*  
    *Begründung:* Ein Deckbuilder lebt von lesbaren Karten, Zahlen und Absichten: Kartentexte, Applaus-Leiste, Charme, Statussymbole und die verzweigte Tourneekarte müssen auf dem Handy wie am Desktop scharf und antippbar sein. DOM-Karten mit CSS skalieren sauber, sind barrierearm und leicht zu bedienen; nur Konfetti, Funken und schwebende Zahlen laufen auf einem Canvas darüber. 3D würde Text verzerren und nichts zum taktischen Kern beitragen.
+
+39. **Archäologie-Querschnitt mit Scherben-Puzzle:**
+   - *Ausgrabung (`games/ausgrabung.html`)*  
+   *Begründung:* Stratigraphie ist von Natur aus ein Profilschnitt: Erst die flache Seitenansicht macht sichtbar, welche Schicht über welcher liegt – und genau daraus datiert der Spieler seine Funde. Das Freipinseln läuft als Radier-Maske auf einem Raster, das Scherben-Puzzle braucht exakte 2D-Bruchkanten und Drehschritte. Eine 3D-Kamera würde Schichtgrenzen verdecken und das präzise Einpassen auf dem Handy nur erschweren.
