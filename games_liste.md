@@ -392,3 +392,7 @@ Die restlichen 67 Spiele wurden aus der 3D-Kandidatenliste entfernt, da eine 3D-
 24. **Deduktion am Schalter mit Lagerverwaltung:**
    - *Fundbüro (`games/fundbuero.html`)*  
    *Begründung:* Das Spiel besteht aus Lesen, Vergleichen und Ordnen: Fundzettel, Karteikarten, Gesprächsverlauf, Ausweise und ein Regal-Raster mit Emoji-Kacheln. Als DOM-Oberfläche bleiben alle Texte scharf, durchsuchbar und auf dem Handy per Tippen bedienbar; ein 2D-Canvas liegt nur für Konfetti, Münzen und schwebende Punkte darüber. 3D würde die Regale verdecken und das genaue Vergleichen von Details erschweren.
+
+39. **Erkundung mit selbstgezeichneter Seekarte:**
+   - *Kartograf (`games/kartograf.html`)*  
+   *Begründung:* Das Spiel ist selbst eine Karte: Der Spieler zeichnet Küsten, Riffe, Lotungen und Peilungen mit Finger oder Maus auf ein Pergament, das 1:1 gegen die wahre Geografie bewertet wird. Das funktioniert nur in der Draufsicht – Pinselstriche, Symbole, Peillinien und die Genauigkeits-Heatmap müssen exakt in derselben Ebene liegen wie das Meer. Eine 3D-Kamera würde Maßstab und Lage verzerren und das präzise Zeichnen auf dem Handy unmöglich machen.
