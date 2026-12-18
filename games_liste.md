@@ -330,3 +330,7 @@ Die restlichen 67 Spiele wurden aus der 3D-Kandidatenliste entfernt, da eine 3D-
 23. **Seitenansicht-Metroidvania mit Raumkarte:**
    - *Bunkerstadt (`games/bunkerstadt.html`)*  
    *Begründung:* Ein Metroidvania lebt von präzisem Plattform-Timing (Coyote-Time, Sprungpuffer, Wandsprung) und einer lesbaren Karte aus rechteckigen Räumen. Beides funktioniert in der 2D-Seitenansicht am besten: Sprunghöhen, Gitter, Laserschranken und Lichtradius sind auf einem Kachelraster eindeutig, und die Minikarte bildet die Welt 1:1 ab. Eine 3D-Kamera würde Abstände verschleiern und das Backtracking unübersichtlich machen.
+
+24. **Pheromon-Kolonie im Erdquerschnitt:**
+   - *Ameisenpfad (`games/ameisenpfad.html`)*  
+   *Begründung:* Das Spiel ist ein Schnitt durch den Boden: Gänge, Kammern, Wasserstände und Duftspuren liegen auf einem Zellraster, auf dem Hunderte Ameisen als einfache Agenten laufen und Diffusion und Zerfall der Pheromone pro Zelle berechnet werden. Der Spieler malt direkt auf dieses Raster – das funktioniert nur in einer lesbaren 2D-Seitenansicht präzise und bleibt auch auf dem Handy flüssig. Eine 3D-Kamera würde Tunnel verdecken und das Malen von Spuren unpräzise machen.
