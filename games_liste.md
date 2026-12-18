@@ -373,3 +373,6 @@ Die restlichen 67 Spiele wurden aus der 3D-Kandidatenliste entfernt, da eine 3D-
 24. **Seitenansicht-Flugphysik mit Seilpendel:**
    - *Bergwacht (`games/bergwacht.html`)*  
    *Begründung:* Der Reiz liegt im Zusammenspiel von Schub, Neigung, Wind und dem pendelnden Retter am Windenseil – das alles spielt sich in einer vertikalen Ebene ab: Abstand des Rotors zur Felswand, Seillänge bis zum Patienten und Fallwinde hinter Graten sind in der Seitenansicht exakt ablesbar. Eine 3D-Kamera würde gerade die entscheidenden Abstände verschleiern; 2D-Canvas hält die Verlet-Seilphysik, Partikel, Nebel- und Nachtlicht-Effekte auch auf dem Handy flüssig.
+24. **Karten-Roguelikes mit DOM-Oberfläche:**
+   - *Zirkusdirektor (`games/zirkusdirektor.html`)*  
+   *Begründung:* Ein Deckbuilder lebt von lesbaren Karten, Zahlen und Absichten: Kartentexte, Applaus-Leiste, Charme, Statussymbole und die verzweigte Tourneekarte müssen auf dem Handy wie am Desktop scharf und antippbar sein. DOM-Karten mit CSS skalieren sauber, sind barrierearm und leicht zu bedienen; nur Konfetti, Funken und schwebende Zahlen laufen auf einem Canvas darüber. 3D würde Text verzerren und nichts zum taktischen Kern beitragen.
