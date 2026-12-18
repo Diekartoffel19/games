@@ -330,3 +330,7 @@ Die restlichen 67 Spiele wurden aus der 3D-Kandidatenliste entfernt, da eine 3D-
 23. **Seitenansicht-Metroidvania mit Raumkarte:**
    - *Bunkerstadt (`games/bunkerstadt.html`)*  
    *Begründung:* Ein Metroidvania lebt von präzisem Plattform-Timing (Coyote-Time, Sprungpuffer, Wandsprung) und einer lesbaren Karte aus rechteckigen Räumen. Beides funktioniert in der 2D-Seitenansicht am besten: Sprunghöhen, Gitter, Laserschranken und Lichtradius sind auf einem Kachelraster eindeutig, und die Minikarte bildet die Welt 1:1 ab. Eine 3D-Kamera würde Abstände verschleiern und das Backtracking unübersichtlich machen.
+
+24. **Entdeckungs-Brauen auf einer Essenz-Karte:**
+   - *Hexenkessel (`games/hexenkessel.html`)*  
+   *Begründung:* Das Herz des Spiels ist eine flache Fünf-Pole-Karte, auf der jede Zutat die Essenz als Vektor verschiebt und Rühren sie um das Zentrum dreht. Diese Geometrie muss exakt lesbar sein: Trank-Gebiete, Pfeil-Vorschau, Rühr-Bogen und die Spur des Suds liegen in einer Ebene und lassen sich mit Finger oder Maus präzise steuern. Kessel, Laden und Garten sind gezeichnete 2D-Szenen mit DOM-Menüs – eine 3D-Kamera würde die Karte verzerren und nur Mobile-Performance kosten.
