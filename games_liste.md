@@ -349,3 +349,6 @@ Die restlichen 67 Spiele wurden aus der 3D-Kandidatenliste entfernt, da eine 3D-
 24. **Draufsicht-Strategie mit Wassersimulation:**
    - *Deichgraf (`games/deichgraf.html`)*  
    *Begründung:* Das Spiel ist eine Höhenkarte, auf der Wasser als zelluläre Strömung läuft: Deichkronen, Gräben, Lücken und die Fließrichtung müssen auf einen Blick lesbar und per Maus oder Finger feldgenau bebaubar sein. In der 2D-Draufsicht ist jedes Feld gleich groß und nichts verdeckt – die farbigen Deichränder, die Prognosekurve und Brüche lassen sich sofort erkennen. Eine 3D-Kamera würde Deiche hinter Deichen verstecken und Rechenzeit kosten, die hier in die Wassersimulation fließt.
+24. **Draufsicht-Streckenbau mit Zeitsimulation:**
+   - *Geisterbahn-Baumeister (`games/geisterbahn.html`)*  
+   *Begründung:* Strecke, Effekte und Auslösepunkte liegen auf einem Kachelraster im Zelt; in der Draufsicht sind Abstände, Vorlauf-Timing und Reichweiten von Nebel oder Orgel auf einen Blick lesbar und per Finger exakt platzierbar. Das Lichtsystem mit Scheinwerferkegeln der Wagen erzeugt die Grusel-Stimmung schon in 2D, während eine 3D-Kamera das Bauen auf dem Handy nur fummelig machen würde.
