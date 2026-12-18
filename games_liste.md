@@ -330,3 +330,7 @@ Die restlichen 67 Spiele wurden aus der 3D-Kandidatenliste entfernt, da eine 3D-
 23. **Seitenansicht-Metroidvania mit Raumkarte:**
    - *Bunkerstadt (`games/bunkerstadt.html`)*  
    *Begründung:* Ein Metroidvania lebt von präzisem Plattform-Timing (Coyote-Time, Sprungpuffer, Wandsprung) und einer lesbaren Karte aus rechteckigen Räumen. Beides funktioniert in der 2D-Seitenansicht am besten: Sprunghöhen, Gitter, Laserschranken und Lichtradius sind auf einem Kachelraster eindeutig, und die Minikarte bildet die Welt 1:1 ab. Eine 3D-Kamera würde Abstände verschleiern und das Backtracking unübersichtlich machen.
+
+24. **Seitenansicht-Bohr-Roguelite mit Kachelwelt:**
+   - *Tunnelbohrer (`games/tunnelbohrer.html`)*  
+   *Begründung:* Das Spiel ist ein Querschnitt durch die Erdschichten: Bohren, Fallen, Steigen, fließendes Wasser und Lava, stürzendes Geröll und Gasexplosionen laufen alle auf einem Kachelraster ab, das in der Seitenansicht vollständig lesbar ist. Tiefe, Schichtgrenzen und der Rückweg nach oben sind auf einen Blick sichtbar, und die zelluläre Flüssigkeitssimulation bleibt in 2D schnell und auch auf dem Handy flüssig – eine 3D-Kamera würde Gänge verdecken und das präzise Ansteuern einzelner Felder erschweren.
