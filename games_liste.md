@@ -352,3 +352,6 @@ Die restlichen 67 Spiele wurden aus der 3D-Kandidatenliste entfernt, da eine 3D-
 24. **Draufsicht-Streckenbau mit Zeitsimulation:**
    - *Geisterbahn-Baumeister (`games/geisterbahn.html`)*  
    *Begründung:* Strecke, Effekte und Auslösepunkte liegen auf einem Kachelraster im Zelt; in der Draufsicht sind Abstände, Vorlauf-Timing und Reichweiten von Nebel oder Orgel auf einen Blick lesbar und per Finger exakt platzierbar. Das Lichtsystem mit Scheinwerferkegeln der Wagen erzeugt die Grusel-Stimmung schon in 2D, während eine 3D-Kamera das Bauen auf dem Handy nur fummelig machen würde.
+24. **Münzschieber-Automaten in der Draufsicht:**
+   - *Münzschieber (`games/muenzschieber.html`)*  
+   *Begründung:* Ein Münzschieber lebt davon, dass man das ganze Feld, die Schieberkante, die Rinnen und jede überhängende Münze gleichzeitig sieht. Die Draufsicht mit eigener 2D-Kreisphysik (Raster-Kollision, Schieber-Ablage und Feld als getrennte Ebenen, Etagen als Stufen) zeigt Druckwellen und Lawinen klar und schafft 150–200 Münzen flüssig auch auf dem Handy. Eine 3D-Kamera würde Kanten und Rinnen perspektivisch verdecken und das Zielen auf das Bonus-Tor unnötig erschweren.
