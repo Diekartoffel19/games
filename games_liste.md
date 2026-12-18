@@ -330,3 +330,7 @@ Die restlichen 67 Spiele wurden aus der 3D-Kandidatenliste entfernt, da eine 3D-
 23. **Seitenansicht-Metroidvania mit Raumkarte:**
    - *Bunkerstadt (`games/bunkerstadt.html`)*  
    *Begründung:* Ein Metroidvania lebt von präzisem Plattform-Timing (Coyote-Time, Sprungpuffer, Wandsprung) und einer lesbaren Karte aus rechteckigen Räumen. Beides funktioniert in der 2D-Seitenansicht am besten: Sprunghöhen, Gitter, Laserschranken und Lichtradius sind auf einem Kachelraster eindeutig, und die Minikarte bildet die Welt 1:1 ab. Eine 3D-Kamera würde Abstände verschleiern und das Backtracking unübersichtlich machen.
+
+24. **Münzschieber-Automaten in der Draufsicht:**
+   - *Münzschieber (`games/muenzschieber.html`)*  
+   *Begründung:* Ein Münzschieber lebt davon, dass man das ganze Feld, die Schieberkante, die Rinnen und jede überhängende Münze gleichzeitig sieht. Die Draufsicht mit eigener 2D-Kreisphysik (Raster-Kollision, Schieber-Ablage und Feld als getrennte Ebenen, Etagen als Stufen) zeigt Druckwellen und Lawinen klar und schafft 150–200 Münzen flüssig auch auf dem Handy. Eine 3D-Kamera würde Kanten und Rinnen perspektivisch verdecken und das Zielen auf das Bonus-Tor unnötig erschweren.
