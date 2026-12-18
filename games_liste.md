@@ -340,3 +340,6 @@ Die restlichen 67 Spiele wurden aus der 3D-Kandidatenliste entfernt, da eine 3D-
 24. **Top-Down-Wellenarena mit Wurfbögen:**
    - *Schneeballschlacht (`games/schneeballschlacht.html`)*  
    *Begründung:* Das Spiel lebt davon, Flugbahnen, Landekreise, Mauern und Gegnerpositionen auf einen Blick zu lesen. Die Draufsicht in 2D zeigt das ganze Schlachtfeld ohne Verdeckung, die Wurfhöhe wird über Schatten und Bogenvorschau sichtbar, und Twin-Stick-Steuerung bleibt auch auf dem Handy präzise. 3D würde die Arena verdecken und das Zielen über Mauern erschweren.
+24. **Draufsicht-Gitterpuzzle mit Rohrnetz:**
+   - *Rohrpost (`games/rohrpost.html`)*  
+   *Begründung:* Rohrpost ist ein Routing-Puzzle auf einem Kachelraster: Jedes Rohrstück verbindet Kanten einer Zelle, Weichen und Sortierer haben klare Pfeilseiten, Stockwerksdecken sind Linien zwischen Reihen. In der 2D-Draufsicht sieht man das gesamte Netz, alle Kapseln und jedes Timing-Problem auf einen Blick und kann präzise per Finger Rohre ziehen; eine 3D-Kamera würde Teile verdecken und das Drehen und Setzen auf dem Handy nur erschweren.
