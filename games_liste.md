@@ -337,3 +337,6 @@ Die restlichen 67 Spiele wurden aus der 3D-Kandidatenliste entfernt, da eine 3D-
 24. **Seitenansicht-Bohr-Roguelite mit Kachelwelt:**
    - *Tunnelbohrer (`games/tunnelbohrer.html`)*  
    *Begründung:* Das Spiel ist ein Querschnitt durch die Erdschichten: Bohren, Fallen, Steigen, fließendes Wasser und Lava, stürzendes Geröll und Gasexplosionen laufen alle auf einem Kachelraster ab, das in der Seitenansicht vollständig lesbar ist. Tiefe, Schichtgrenzen und der Rückweg nach oben sind auf einen Blick sichtbar, und die zelluläre Flüssigkeitssimulation bleibt in 2D schnell und auch auf dem Handy flüssig – eine 3D-Kamera würde Gänge verdecken und das präzise Ansteuern einzelner Felder erschweren.
+24. **Top-Down-Wellenarena mit Wurfbögen:**
+   - *Schneeballschlacht (`games/schneeballschlacht.html`)*  
+   *Begründung:* Das Spiel lebt davon, Flugbahnen, Landekreise, Mauern und Gegnerpositionen auf einen Blick zu lesen. Die Draufsicht in 2D zeigt das ganze Schlachtfeld ohne Verdeckung, die Wurfhöhe wird über Schatten und Bogenvorschau sichtbar, und Twin-Stick-Steuerung bleibt auch auf dem Handy präzise. 3D würde die Arena verdecken und das Zielen über Mauern erschweren.
