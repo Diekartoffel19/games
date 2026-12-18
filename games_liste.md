@@ -330,3 +330,7 @@ Die restlichen 67 Spiele wurden aus der 3D-Kandidatenliste entfernt, da eine 3D-
 23. **Seitenansicht-Metroidvania mit Raumkarte:**
    - *Bunkerstadt (`games/bunkerstadt.html`)*  
    *Begründung:* Ein Metroidvania lebt von präzisem Plattform-Timing (Coyote-Time, Sprungpuffer, Wandsprung) und einer lesbaren Karte aus rechteckigen Räumen. Beides funktioniert in der 2D-Seitenansicht am besten: Sprunghöhen, Gitter, Laserschranken und Lichtradius sind auf einem Kachelraster eindeutig, und die Minikarte bildet die Welt 1:1 ab. Eine 3D-Kamera würde Abstände verschleiern und das Backtracking unübersichtlich machen.
+
+24. **Karten-Roguelikes mit DOM-Oberfläche:**
+   - *Zirkusdirektor (`games/zirkusdirektor.html`)*  
+   *Begründung:* Ein Deckbuilder lebt von lesbaren Karten, Zahlen und Absichten: Kartentexte, Applaus-Leiste, Charme, Statussymbole und die verzweigte Tourneekarte müssen auf dem Handy wie am Desktop scharf und antippbar sein. DOM-Karten mit CSS skalieren sauber, sind barrierearm und leicht zu bedienen; nur Konfetti, Funken und schwebende Zahlen laufen auf einem Canvas darüber. 3D würde Text verzerren und nichts zum taktischen Kern beitragen.
