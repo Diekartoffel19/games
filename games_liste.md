@@ -330,3 +330,7 @@ Die restlichen 67 Spiele wurden aus der 3D-Kandidatenliste entfernt, da eine 3D-
 23. **Seitenansicht-Metroidvania mit Raumkarte:**
    - *Bunkerstadt (`games/bunkerstadt.html`)*  
    *Begründung:* Ein Metroidvania lebt von präzisem Plattform-Timing (Coyote-Time, Sprungpuffer, Wandsprung) und einer lesbaren Karte aus rechteckigen Räumen. Beides funktioniert in der 2D-Seitenansicht am besten: Sprunghöhen, Gitter, Laserschranken und Lichtradius sind auf einem Kachelraster eindeutig, und die Minikarte bildet die Welt 1:1 ab. Eine 3D-Kamera würde Abstände verschleiern und das Backtracking unübersichtlich machen.
+
+24. **Echtzeit-Stellwerk im Gleisbild:**
+   - *Stellwerk (`games/stellwerk.html`)*  
+   *Begründung:* Ein Stellwerk arbeitet mit einem schematischen Gleisbild: Weichenlagen, reservierte und besetzte Abschnitte, Signalbegriffe und Zugnummern müssen gleichzeitig auf einen Blick lesbar sein. Die flache Spurplan-Darstellung zeigt genau das – wie die Stelltafel eines echten Fahrdienstleiters – und bleibt auch auf dem Handy mit Zoom und Verschieben bedienbar. Eine 3D-Ansicht würde Weichenstraßen und Gleisgruppen verdecken und das Stellen von Fahrstraßen per Antippen nur erschweren.
