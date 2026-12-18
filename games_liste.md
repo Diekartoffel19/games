@@ -361,3 +361,6 @@ Die restlichen 67 Spiele wurden aus der 3D-Kandidatenliste entfernt, da eine 3D-
 24. **Draufsicht-Erkundung mit Bestimmungsschlüssel:**
    - *Pilzsammler (`games/pilzsammler.html`)*  
    *Begründung:* Das Spiel lebt vom Suchen im Laub und vom genauen Hinsehen: In der Draufsicht sieht man, unter welchen Bäumen man gerade steht, wo Wege, Bäche und Dickichte liegen und wie die Karte Stück für Stück aufgedeckt wird. Die Pilze selbst werden als große 2D-Seitenansicht mit Lamellen, Ring und Stielmuster gezeichnet – Merkmale, die flach und frontal am besten lesbar sind. Eine 3D-Kamera würde Pilze unter Kronen und Laub verdecken und das Vergleichen der Merkmale erschweren.
+24. **Entdeckungs-Brauen auf einer Essenz-Karte:**
+   - *Hexenkessel (`games/hexenkessel.html`)*  
+   *Begründung:* Das Herz des Spiels ist eine flache Fünf-Pole-Karte, auf der jede Zutat die Essenz als Vektor verschiebt und Rühren sie um das Zentrum dreht. Diese Geometrie muss exakt lesbar sein: Trank-Gebiete, Pfeil-Vorschau, Rühr-Bogen und die Spur des Suds liegen in einer Ebene und lassen sich mit Finger oder Maus präzise steuern. Kessel, Laden und Garten sind gezeichnete 2D-Szenen mit DOM-Menüs – eine 3D-Kamera würde die Karte verzerren und nur Mobile-Performance kosten.
