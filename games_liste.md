@@ -355,3 +355,6 @@ Die restlichen 67 Spiele wurden aus der 3D-Kandidatenliste entfernt, da eine 3D-
 24. **Münzschieber-Automaten in der Draufsicht:**
    - *Münzschieber (`games/muenzschieber.html`)*  
    *Begründung:* Ein Münzschieber lebt davon, dass man das ganze Feld, die Schieberkante, die Rinnen und jede überhängende Münze gleichzeitig sieht. Die Draufsicht mit eigener 2D-Kreisphysik (Raster-Kollision, Schieber-Ablage und Feld als getrennte Ebenen, Etagen als Stufen) zeigt Druckwellen und Lawinen klar und schafft 150–200 Münzen flüssig auch auf dem Handy. Eine 3D-Kamera würde Kanten und Rinnen perspektivisch verdecken und das Zielen auf das Bonus-Tor unnötig erschweren.
+24. **Echtzeit-Stellwerk im Gleisbild:**
+   - *Stellwerk (`games/stellwerk.html`)*  
+   *Begründung:* Ein Stellwerk arbeitet mit einem schematischen Gleisbild: Weichenlagen, reservierte und besetzte Abschnitte, Signalbegriffe und Zugnummern müssen gleichzeitig auf einen Blick lesbar sein. Die flache Spurplan-Darstellung zeigt genau das – wie die Stelltafel eines echten Fahrdienstleiters – und bleibt auch auf dem Handy mit Zoom und Verschieben bedienbar. Eine 3D-Ansicht würde Weichenstraßen und Gleisgruppen verdecken und das Stellen von Fahrstraßen per Antippen nur erschweren.
