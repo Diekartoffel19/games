@@ -330,3 +330,7 @@ Die restlichen 67 Spiele wurden aus der 3D-Kandidatenliste entfernt, da eine 3D-
 23. **Seitenansicht-Metroidvania mit Raumkarte:**
    - *Bunkerstadt (`games/bunkerstadt.html`)*  
    *Begründung:* Ein Metroidvania lebt von präzisem Plattform-Timing (Coyote-Time, Sprungpuffer, Wandsprung) und einer lesbaren Karte aus rechteckigen Räumen. Beides funktioniert in der 2D-Seitenansicht am besten: Sprunghöhen, Gitter, Laserschranken und Lichtradius sind auf einem Kachelraster eindeutig, und die Minikarte bildet die Welt 1:1 ab. Eine 3D-Kamera würde Abstände verschleiern und das Backtracking unübersichtlich machen.
+
+24. **Draufsicht-Streckenbau mit Zeitsimulation:**
+   - *Geisterbahn-Baumeister (`games/geisterbahn.html`)*  
+   *Begründung:* Strecke, Effekte und Auslösepunkte liegen auf einem Kachelraster im Zelt; in der Draufsicht sind Abstände, Vorlauf-Timing und Reichweiten von Nebel oder Orgel auf einen Blick lesbar und per Finger exakt platzierbar. Das Lichtsystem mit Scheinwerferkegeln der Wagen erzeugt die Grusel-Stimmung schon in 2D, während eine 3D-Kamera das Bauen auf dem Handy nur fummelig machen würde.
