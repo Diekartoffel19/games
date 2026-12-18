@@ -330,3 +330,7 @@ Die restlichen 67 Spiele wurden aus der 3D-Kandidatenliste entfernt, da eine 3D-
 23. **Seitenansicht-Metroidvania mit Raumkarte:**
    - *Bunkerstadt (`games/bunkerstadt.html`)*  
    *Begründung:* Ein Metroidvania lebt von präzisem Plattform-Timing (Coyote-Time, Sprungpuffer, Wandsprung) und einer lesbaren Karte aus rechteckigen Räumen. Beides funktioniert in der 2D-Seitenansicht am besten: Sprunghöhen, Gitter, Laserschranken und Lichtradius sind auf einem Kachelraster eindeutig, und die Minikarte bildet die Welt 1:1 ab. Eine 3D-Kamera würde Abstände verschleiern und das Backtracking unübersichtlich machen.
+
+24. **Zahnrad- & Mechanik-Puzzles:**
+   - *Uhrwerk (`games/uhrwerk.html`)*  
+   *Begründung:* Zahnräder, Riemen und Nocken liegen in Uhrwerken ohnehin in parallelen Ebenen auf einer Platine. Die 2D-Draufsicht auf die Lochplatte zeigt Achsabstände, Radien, Eingriffe und Drehrichtungen exakt und ohne Verdeckung; zwei Ebenen pro Achse genügen für Verbundräder. Eine 3D-Kamera würde das Ablesen von Abständen und Zahnkontakten erschweren und das präzise Setzen auf dem Handy verschlechtern.
