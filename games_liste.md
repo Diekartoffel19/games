@@ -386,3 +386,6 @@ Die restlichen 67 Spiele wurden aus der 3D-Kandidatenliste entfernt, da eine 3D-
 24. **Zahnrad- & Mechanik-Puzzles:**
    - *Uhrwerk (`games/uhrwerk.html`)*  
    *Begründung:* Zahnräder, Riemen und Nocken liegen in Uhrwerken ohnehin in parallelen Ebenen auf einer Platine. Die 2D-Draufsicht auf die Lochplatte zeigt Achsabstände, Radien, Eingriffe und Drehrichtungen exakt und ohne Verdeckung; zwei Ebenen pro Achse genügen für Verbundräder. Eine 3D-Kamera würde das Ablesen von Abständen und Zahnkontakten erschweren und das präzise Setzen auf dem Handy verschlechtern.
+24. **Pheromon-Kolonie im Erdquerschnitt:**
+   - *Ameisenpfad (`games/ameisenpfad.html`)*  
+   *Begründung:* Das Spiel ist ein Schnitt durch den Boden: Gänge, Kammern, Wasserstände und Duftspuren liegen auf einem Zellraster, auf dem Hunderte Ameisen als einfache Agenten laufen und Diffusion und Zerfall der Pheromone pro Zelle berechnet werden. Der Spieler malt direkt auf dieses Raster – das funktioniert nur in einer lesbaren 2D-Seitenansicht präzise und bleibt auch auf dem Handy flüssig. Eine 3D-Kamera würde Tunnel verdecken und das Malen von Spuren unpräzise machen.
