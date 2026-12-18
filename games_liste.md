@@ -370,3 +370,6 @@ Die restlichen 67 Spiele wurden aus der 3D-Kandidatenliste entfernt, da eine 3D-
 24. **Seitenansicht-Strategie mit Spuren-Kampf:**
    - *Gartenzwergkrieg (`games/gartenzwergkrieg.html`)*  
    *Begründung:* Ein Lane-Battle lebt davon, Frontlinie, Reichweiten und Gelände auf einen Blick abzulesen. In der 2D-Seitenansicht sind alle Einheiten, Projektilbögen, Teiche, Beete und Hecken auf einer Linie eindeutig lesbar, und die prozedural gezeichneten Figuren bleiben auch auf dem Handy erkennbar. Eine 3D-Kamera würde Einheiten verdecken und das Timing beim Schicken der Truppen erschweren.
+24. **Seitenansicht-Flugphysik mit Seilpendel:**
+   - *Bergwacht (`games/bergwacht.html`)*  
+   *Begründung:* Der Reiz liegt im Zusammenspiel von Schub, Neigung, Wind und dem pendelnden Retter am Windenseil – das alles spielt sich in einer vertikalen Ebene ab: Abstand des Rotors zur Felswand, Seillänge bis zum Patienten und Fallwinde hinter Graten sind in der Seitenansicht exakt ablesbar. Eine 3D-Kamera würde gerade die entscheidenden Abstände verschleiern; 2D-Canvas hält die Verlet-Seilphysik, Partikel, Nebel- und Nachtlicht-Effekte auch auf dem Handy flüssig.
